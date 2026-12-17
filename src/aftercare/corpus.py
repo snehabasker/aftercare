@@ -15,8 +15,6 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from lxml import html as lxml_html
-
 LANGS = ("en", "fr", "de", "es", "it")
 CELLAR_LANG = {"en": "eng", "fr": "fra", "de": "deu", "es": "spa", "it": "ita"}
 
@@ -63,6 +61,8 @@ def parse_directive(xhtml: bytes | str, doc: str, lang: str) -> list[Chunk]:
     """
     if isinstance(xhtml, str):
         xhtml = xhtml.encode("utf-8")
+    from lxml import html as lxml_html  # build time only: the Lambda bundle has no lxml
+
     tree = lxml_html.fromstring(xhtml)
     chunks: list[Chunk] = []
     for art in tree.xpath('//div[@class="eli-subdivision"][starts-with(@id, "art_")]'):

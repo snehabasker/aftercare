@@ -88,7 +88,8 @@ def test_sagemaker_inference_content_types():
     inf = _inference_module()
     with pytest.raises(ValueError, match="content type"):
         inf.input_fn("{}", "text/csv")
-    assert inf.output_fn({"embeddings": []}, "*/*")[1] == "application/json"
+    # the HF toolkit sends the return value as the body: it must be the JSON object itself
+    assert json.loads(inf.output_fn({"embeddings": [[0.1]]}, "*/*")) == {"embeddings": [[0.1]]}
     with pytest.raises(ValueError, match="accept"):
         inf.output_fn({}, "text/csv")
 
@@ -473,3 +474,31 @@ def test_linux_wheels_cmd_falls_back_to_uv_without_pip(tmp_path, monkeypatch):
     monkeypatch.setattr(package.shutil, "which", lambda _: None)
     with pytest.raises(RuntimeError, match="pip or uv"):
         package.linux_wheels_cmd(tmp_path, has_pip=False)
+
+
+def test_terraform_does_not_reupload_or_collide():
+    tf = (REPO / "deploy/aws/main.tf").read_text(encoding="utf-8")
+    obj = re.search(r'resource "aws_s3_object" "router" \{(.*?)\n\}', tf, re.S).group(1)
+    # multipart uploads have a non-MD5 ETag: an etag argument means a 650 MB upload every apply
+    assert not re.search(r"^\s*etag\s*=", obj, re.M)
+    assert "${local.router_hash}" in obj  # content-addressed key instead
+    cfg = re.search(r'resource "aws_sagemaker_endpoint_configuration" "router" \{\s*(?:#[^\n]*\n\s*)*name\s*=\s*"([^"]+)"', tf).group(1)
+    # create_before_destroy: the replacement needs a new name whenever memory changes
+    assert "router_hash" in cfg and "serverless_memory_mb" in cfg
+
+
+def test_lambda_code_imports_without_build_time_packages():
+    """The Lambda zip ships only package.LAMBDA_DEPS (+ boto3 from the runtime). Regression:
+    corpus.py imported lxml at module level, so the deployed function failed to start."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys\n"
+        "for m in ('lxml', 'sklearn', 'torch', 'transformers', 'sentence_transformers'):\n"
+        "    sys.modules[m] = None\n"
+        "import aftercare.lambda_handler, aftercare.corpus, aftercare.retrieval, aftercare.aws\n"
+        "import aftercare.llm, aftercare.assistant, aftercare.judge\n"
+    )
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-800:]

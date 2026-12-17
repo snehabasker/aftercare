@@ -105,3 +105,9 @@ Offline, the same comparison with gold labels is `aftercare eval-retrieval` (rec
   tokens. A public demo would need API Gateway with a usage plan and a WAF rate limit.
 * New accounts are capped at 3072 MB per serverless endpoint (quota 'Memory size in MB per
   serverless endpoint'); the first apply with 4096 failed with ResourceLimitExceeded.
+
+## Live check
+
+Deployed and called on 2026-12-17 (French, German, Italian), then destroyed: see
+[live-deploy.md](live-deploy.md). Two bugs only the live system showed are in
+[how-this-was-built.md](how-this-was-built.md).

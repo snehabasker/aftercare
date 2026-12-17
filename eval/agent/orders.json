@@ -1,0 +1,184 @@
+[
+ {
+  "order_id": "ORD-1001",
+  "product": "Brava 600 blender",
+  "category": "kitchen",
+  "price_eur": 89.0,
+  "delivered_days_ago": 425
+ },
+ {
+  "order_id": "ORD-1002",
+  "product": "Sonora Q2 headphones",
+  "category": "audio",
+  "price_eur": 149.0,
+  "delivered_days_ago": 240
+ },
+ {
+  "order_id": "ORD-1003",
+  "product": "Novabook 14 laptop",
+  "category": "laptop",
+  "price_eur": 899.0,
+  "delivered_days_ago": 9
+ },
+ {
+  "order_id": "ORD-1004",
+  "product": "Pixelon 8 phone",
+  "category": "phone",
+  "price_eur": 699.0,
+  "delivered_days_ago": 6
+ },
+ {
+  "order_id": "ORD-1005",
+  "product": "Crema Pro espresso machine",
+  "category": "kitchen",
+  "price_eur": 349.0,
+  "delivered_days_ago": 820,
+  "plan": {
+   "months": 36,
+   "covers": [
+    "defect"
+   ]
+  }
+ },
+ {
+  "order_id": "ORD-1006",
+  "product": "Pixelon 7 phone",
+  "category": "phone",
+  "price_eur": 599.0,
+  "delivered_days_ago": 200,
+  "plan": {
+   "months": 24,
+   "covers": [
+    "defect",
+    "accidental_damage"
+   ]
+  }
+ },
+ {
+  "order_id": "ORD-1007",
+  "product": "Tabula 11 tablet",
+  "category": "tablet",
+  "price_eur": 449.0,
+  "delivered_days_ago": 150
+ },
+ {
+  "order_id": "ORD-1008",
+  "product": "Lavanda 8 kg washing machine",
+  "category": "appliance",
+  "price_eur": 529.0,
+  "delivered_days_ago": 900
+ },
+ {
+  "order_id": "ORD-1009",
+  "product": "Pixelon 6 phone (pre-owned)",
+  "category": "phone",
+  "price_eur": 299.0,
+  "delivered_days_ago": 500,
+  "pre_owned": true
+ },
+ {
+  "order_id": "ORD-1010",
+  "product": "Novabook 13 laptop (pre-owned)",
+  "category": "laptop",
+  "price_eur": 499.0,
+  "delivered_days_ago": 200,
+  "pre_owned": true
+ },
+ {
+  "order_id": "ORD-1011",
+  "product": "Pixelon 5 phone",
+  "category": "phone",
+  "price_eur": 499.0,
+  "delivered_days_ago": 700
+ },
+ {
+  "order_id": "ORD-1012",
+  "product": "Vertex X console",
+  "category": "console",
+  "price_eur": 399.0,
+  "delivered_days_ago": 400
+ },
+ {
+  "order_id": "ORD-1013",
+  "product": "Turbo V vacuum cleaner",
+  "category": "appliance",
+  "price_eur": 199.0,
+  "delivered_days_ago": 300
+ },
+ {
+  "order_id": "ORD-1014",
+  "product": "Trail running shoes",
+  "category": "fashion",
+  "price_eur": 89.0,
+  "delivered_days_ago": 40
+ },
+ {
+  "order_id": "ORD-1015",
+  "product": "Pulse 3 smartwatch",
+  "category": "smartwatch",
+  "price_eur": 249.0,
+  "delivered_days_ago": 20,
+  "plan": {
+   "months": 12,
+   "covers": [
+    "defect"
+   ]
+  }
+ },
+ {
+  "order_id": "ORD-1016",
+  "product": "Lumen 55 TV",
+  "category": "tv",
+  "price_eur": 649.0,
+  "delivered_days_ago": 760
+ },
+ {
+  "order_id": "ORD-1017",
+  "product": "Folio 7 e-reader",
+  "category": "e-reader",
+  "price_eur": 129.0,
+  "delivered_days_ago": 100
+ },
+ {
+  "order_id": "ORD-1018",
+  "product": "Steel kettle 1.7 l",
+  "category": "kitchen",
+  "price_eur": 39.0,
+  "delivered_days_ago": 60
+ },
+ {
+  "order_id": "ORD-1019",
+  "product": "Sonora Q5 headphones",
+  "category": "audio",
+  "price_eur": 199.0,
+  "delivered_days_ago": 30
+ },
+ {
+  "order_id": "ORD-1020",
+  "product": "Pixelon 8 Pro phone",
+  "category": "phone",
+  "price_eur": 799.0,
+  "delivered_days_ago": 380,
+  "plan": {
+   "months": 24,
+   "covers": [
+    "defect",
+    "accidental_damage"
+   ]
+  }
+ },
+ {
+  "order_id": "ORD-1021",
+  "product": "Novabook 16 laptop",
+  "category": "laptop",
+  "price_eur": 1099.0,
+  "delivered_days_ago": 12
+ },
+ {
+  "order_id": "ORD-1022",
+  "product": "Tabula 10 tablet",
+  "category": "tablet",
+  "price_eur": 329.0,
+  "delivered_days_ago": 600
+ }
+]
