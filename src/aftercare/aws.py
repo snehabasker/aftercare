@@ -108,4 +108,8 @@ def call_function_url(url: str, payload: dict, region: str | None = None,
 
         http = httpx.Client(timeout=120)
     r = http.post(url, content=body, headers=dict(req.headers))
-    return {"status": r.status_code, **r.json()}
+    try:
+        body = r.json()
+    except ValueError:  # e.g. a Lambda that failed to start returns a plain-text error
+        body = {"error": r.text[:500] or "(empty body)"}
+    return {"status": r.status_code, **(body if isinstance(body, dict) else {"body": body})}

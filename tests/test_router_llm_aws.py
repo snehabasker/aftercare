@@ -484,3 +484,20 @@ def test_terraform_does_not_reupload_or_collide():
     cfg = re.search(r'resource "aws_sagemaker_endpoint_configuration" "router" \{\s*(?:#[^\n]*\n\s*)*name\s*=\s*"([^"]+)"', tf).group(1)
     # create_before_destroy: the replacement needs a new name whenever memory changes
     assert "router_hash" in cfg and "serverless_memory_mb" in cfg
+
+
+def test_lambda_code_imports_without_build_time_packages():
+    """The Lambda zip ships only package.LAMBDA_DEPS (+ boto3 from the runtime). Regression:
+    corpus.py imported lxml at module level, so the deployed function failed to start."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys\n"
+        "for m in ('lxml', 'sklearn', 'torch', 'transformers', 'sentence_transformers'):\n"
+        "    sys.modules[m] = None\n"
+        "import aftercare.lambda_handler, aftercare.corpus, aftercare.retrieval, aftercare.aws\n"
+        "import aftercare.llm, aftercare.assistant, aftercare.judge\n"
+    )
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-800:]
