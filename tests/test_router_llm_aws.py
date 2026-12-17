@@ -473,3 +473,14 @@ def test_linux_wheels_cmd_falls_back_to_uv_without_pip(tmp_path, monkeypatch):
     monkeypatch.setattr(package.shutil, "which", lambda _: None)
     with pytest.raises(RuntimeError, match="pip or uv"):
         package.linux_wheels_cmd(tmp_path, has_pip=False)
+
+
+def test_terraform_does_not_reupload_or_collide():
+    tf = (REPO / "deploy/aws/main.tf").read_text(encoding="utf-8")
+    obj = re.search(r'resource "aws_s3_object" "router" \{(.*?)\n\}', tf, re.S).group(1)
+    # multipart uploads have a non-MD5 ETag: an etag argument means a 650 MB upload every apply
+    assert not re.search(r"^\s*etag\s*=", obj, re.M)
+    assert "${local.router_hash}" in obj  # content-addressed key instead
+    cfg = re.search(r'resource "aws_sagemaker_endpoint_configuration" "router" \{\s*(?:#[^\n]*\n\s*)*name\s*=\s*"([^"]+)"', tf).group(1)
+    # create_before_destroy: the replacement needs a new name whenever memory changes
+    assert "router_hash" in cfg and "serverless_memory_mb" in cfg

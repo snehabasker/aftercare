@@ -50,7 +50,8 @@ resource "aws_s3_object" "router" {
   bucket = aws_s3_bucket.models.id
   key    = "router/${local.router_hash}/model.tar.gz"
   source = local.archive
-  etag   = filemd5(local.archive)
+  # No `etag`: the archive is uploaded in parts, so S3's ETag is not its MD5 and Terraform would
+  # re-upload ~650 MB on every apply. The key already contains the content hash.
 }
 
 # --- SageMaker: execution role, model, serverless endpoint ----------------------------------
@@ -132,7 +133,8 @@ resource "aws_sagemaker_model" "router" {
 }
 
 resource "aws_sagemaker_endpoint_configuration" "router" {
-  name = "aftercare-router-${local.router_hash}"
+  # every replacement-forcing setting is in the name, or create_before_destroy collides
+  name = "aftercare-router-${local.router_hash}-${var.serverless_memory_mb}"
 
   production_variants {
     variant_name = "AllTraffic"
