@@ -460,3 +460,16 @@ def test_mantle_errors_are_reported():
     llm = MantleLLM("m", region="eu-north-1", credentials=Credentials("a", "b"),
                     http=httpx.Client(transport=httpx.MockTransport(truncated)))
     assert llm.complete_json("s", "u", {}).error == "max_tokens"
+
+
+def test_linux_wheels_cmd_falls_back_to_uv_without_pip(tmp_path, monkeypatch):
+    from aftercare import package
+
+    pip_cmd = package.linux_wheels_cmd(tmp_path, has_pip=True)
+    assert pip_cmd[1:4] == ["-m", "pip", "install"] and "manylinux2014_x86_64" in pip_cmd
+    uv_cmd = package.linux_wheels_cmd(tmp_path, has_pip=False, uv="uv")
+    assert uv_cmd[:3] == ["uv", "pip", "install"] and "x86_64-manylinux2014" in uv_cmd
+    assert all(d in uv_cmd for d in package.LAMBDA_DEPS)
+    monkeypatch.setattr(package.shutil, "which", lambda _: None)
+    with pytest.raises(RuntimeError, match="pip or uv"):
+        package.linux_wheels_cmd(tmp_path, has_pip=False)

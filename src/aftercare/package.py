@@ -46,6 +46,25 @@ def package_router(router_json: Path, out: Path, e5_dir: Path | None = None) -> 
     return out
 
 
+def linux_wheels_cmd(target: Path, has_pip: bool | None = None,
+                     uv: str | None = None) -> list[str]:
+    """Install the Lambda's Linux wheels with pip, or uv when the venv has no pip (uv venvs)."""
+    if has_pip is None:
+        import importlib.util
+
+        has_pip = importlib.util.find_spec("pip") is not None
+    if has_pip:
+        return [sys.executable, "-m", "pip", "install", "--quiet", "--target", str(target),
+                "--platform", "manylinux2014_x86_64", "--implementation", "cp",
+                "--python-version", "3.12", "--only-binary=:all:", *LAMBDA_DEPS]
+    uv = uv or shutil.which("uv")
+    if not uv:
+        raise RuntimeError("need pip or uv to install the Lambda's Linux wheels")
+    return [uv, "pip", "install", "--quiet", "--target", str(target),
+            "--python-platform", "x86_64-manylinux2014", "--python-version", "3.12",
+            "--only-binary", ":all:", *LAMBDA_DEPS]
+
+
 def package_lambda(corpus: Path, emb_dir: Path, embedder_name: str, out: Path,
                    install: bool = True) -> Path:
     vectors = sorted(emb_dir.glob(f"{embedder_name}_*.npy"))
@@ -64,10 +83,7 @@ def package_lambda(corpus: Path, emb_dir: Path, embedder_name: str, out: Path,
     for p in vectors:
         shutil.copy2(p, bundle / "emb" / p.name)
     if install:
-        subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", str(stage),
-                        "--platform", "manylinux2014_x86_64", "--implementation", "cp",
-                        "--python-version", "3.12", "--only-binary=:all:", *LAMBDA_DEPS],
-                       check=True)
+        subprocess.run(linux_wheels_cmd(stage), check=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(stage.rglob("*")):
