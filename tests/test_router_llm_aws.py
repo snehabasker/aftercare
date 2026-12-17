@@ -88,7 +88,8 @@ def test_sagemaker_inference_content_types():
     inf = _inference_module()
     with pytest.raises(ValueError, match="content type"):
         inf.input_fn("{}", "text/csv")
-    assert inf.output_fn({"embeddings": []}, "*/*")[1] == "application/json"
+    # the HF toolkit sends the return value as the body: it must be the JSON object itself
+    assert json.loads(inf.output_fn({"embeddings": [[0.1]]}, "*/*")) == {"embeddings": [[0.1]]}
     with pytest.raises(ValueError, match="accept"):
         inf.output_fn({}, "text/csv")
 

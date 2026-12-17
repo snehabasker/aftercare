@@ -100,4 +100,7 @@ def predict_fn(data, model):
 def output_fn(prediction, accept=JSON):
     if accept not in (JSON, "*/*"):
         raise ValueError("unsupported accept type %r; use %s" % (accept, JSON))
-    return json.dumps(prediction), JSON
+    # The Hugging Face inference toolkit sends output_fn's return value as the body. Returning
+    # (body, content_type) - the scikit-learn container's convention - gets the tuple itself
+    # serialised: the client receives ["{...}", "application/json"]. Found on the live endpoint.
+    return json.dumps(prediction)
