@@ -79,7 +79,7 @@ Then **tear down**: `terraform -chdir=deploy/aws destroy -var aws_profile=afterc
 |---|---|---|
 | Qwen3-235B answers | 355 answers x ~2.5k in / ~0.3k out | well under a dollar |
 | DeepSeek V3.2 judge | ~250 graded answers per run x 4 runs | well under a dollar |
-| SageMaker serverless (4 GB) + Lambda | a few hundred invocations | cents |
+| SageMaker serverless (3 GB) + Lambda | a few hundred invocations | cents |
 | S3 (e5 archive) | ~1 GB while deployed | cents |
 
 The Terraform budget (`budget_limit_usd`, default 20) emails at 50/80/100 % of actual spend.
@@ -103,5 +103,5 @@ Offline, the same comparison with gold labels is `aftercare eval-retrieval` (rec
   AccessDenied shows their exact format.
 * The function URL is IAM-only on purpose: an unauthenticated URL could be used to spend Bedrock
   tokens. A public demo would need API Gateway with a usage plan and a WAF rate limit.
-* Whether the free plan allows SageMaker serverless endpoints and Lambda function URLs is only
-  known after `terraform apply`; listing endpoints works.
+* New accounts are capped at 3072 MB per serverless endpoint (quota 'Memory size in MB per
+  serverless endpoint'); the first apply with 4096 failed with ResourceLimitExceeded.

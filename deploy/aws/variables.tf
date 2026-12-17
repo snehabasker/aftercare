@@ -46,9 +46,9 @@ variable "hf_image_tag" {
 }
 
 variable "serverless_memory_mb" {
-  description = "Serverless endpoint memory (1024-6144, steps of 1024); e5-base needs ~3 GB."
+  description = "Serverless endpoint memory (1024-6144, steps of 1024). New accounts are capped at 3072 (Service Quotas); e5-base fits."
   type        = number
-  default     = 4096
+  default     = 3072
   validation {
     condition     = contains([1024, 2048, 3072, 4096, 5120, 6144], var.serverless_memory_mb)
     error_message = "serverless_memory_mb must be one of 1024, 2048, ..., 6144."
