@@ -294,3 +294,54 @@ def test_converse_text_fallback_and_errors():
 
     res = ConverseLLM("m", client=Boom()).complete_json("s", "u", {})
     assert res.data is None and "AccessDenied" in res.error
+
+
+def test_mantle_signs_with_payload_hash_and_parses():
+    import hashlib
+
+    from botocore.credentials import Credentials
+
+    from aftercare.llm import MantleLLM
+
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen["headers"] = req.headers
+        seen["body"] = json.loads(req.content)
+        seen["sha"] = hashlib.sha256(req.content).hexdigest()
+        return httpx.Response(200, json={
+            "choices": [{"finish_reason": "stop", "message": {"content": '{"verdict": "correct"}'}}],
+            "usage": {"prompt_tokens": 9, "completion_tokens": 4}})
+
+    llm = MantleLLM("qwen.qwen3-32b", region="eu-north-1",
+                    http=httpx.Client(transport=httpx.MockTransport(handler)),
+                    credentials=Credentials("AKIDEXAMPLE", "secret"))
+    res = llm.complete_json("sys", "u", {"type": "object"})
+    assert res.data == {"verdict": "correct"} and res.input_tokens == 9
+    # the endpoint hangs without the payload hash header; it must match the body sent
+    assert seen["headers"]["x-amz-content-sha256"] == seen["sha"]
+    assert "bedrock-mantle" in seen["headers"]["authorization"]
+    assert seen["body"]["response_format"]["json_schema"]["strict"] is True
+    assert seen["body"]["temperature"] == 0
+
+
+def test_mantle_errors_are_reported():
+    from botocore.credentials import Credentials
+
+    from aftercare.llm import MantleLLM
+
+    def forbidden(req):
+        return httpx.Response(403, json={"error": {"message": "not available for this account"}})
+
+    llm = MantleLLM("m", region="eu-north-1", credentials=Credentials("a", "b"),
+                    http=httpx.Client(transport=httpx.MockTransport(forbidden)))
+    res = llm.complete_json("s", "u", {})
+    assert res.data is None and "HTTP 403" in res.error
+
+    def truncated(req):
+        return httpx.Response(200, json={"choices": [{"finish_reason": "length",
+                                                      "message": {"content": '{"a": '}}]})
+
+    llm = MantleLLM("m", region="eu-north-1", credentials=Credentials("a", "b"),
+                    http=httpx.Client(transport=httpx.MockTransport(truncated)))
+    assert llm.complete_json("s", "u", {}).error == "max_tokens"

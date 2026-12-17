@@ -74,7 +74,7 @@ def _router(a):
 
     if a.router == "none":
         return None
-    if a.router.startswith(("ollama:", "bedrock:", "anthropic:")):
+    if a.router.startswith(("ollama:", "bedrock:", "anthropic:", "mantle:", "converse:")):
         from .llm import make_llm
 
         return LLMRouter(make_llm(a.router))

@@ -245,14 +245,95 @@ class ConverseLLM:
         return res
 
 
+class MantleLLM:
+    """Open-weight models on Amazon Bedrock through its OpenAI-compatible Mantle endpoint.
+
+    POST https://bedrock-mantle.<region>.api.aws/v1/chat/completions, SigV4-signed (service
+    ``bedrock-mantle``) with the standard AWS credential chain; JSON via ``response_format``
+    ``json_schema`` (strict). The payload hash must also be sent as ``x-amz-content-sha256``:
+    without it the endpoint never answers (observed: the request hangs until the timeout).
+    """
+
+    def __init__(self, model: str, region: str | None = None, http=None, credentials=None,
+                 timeout: float = 120):
+        import httpx
+
+        self.model = model
+        self.name = f"mantle/{model}"
+        self.region = region or os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION")
+        if not self.region:
+            raise ValueError("Bedrock needs AWS_REGION (e.g. eu-north-1)")
+        self.url = f"https://bedrock-mantle.{self.region}.api.aws/v1/chat/completions"
+        self._http = http or httpx.Client(timeout=timeout)
+        self._credentials = credentials
+
+    def _creds(self):
+        if self._credentials is None:
+            import boto3
+
+            c = boto3.Session(profile_name=os.getenv("AWS_PROFILE") or None).get_credentials()
+            if c is None:
+                raise RuntimeError("no AWS credentials (set AWS_PROFILE)")
+            self._credentials = c
+        get = getattr(self._credentials, "get_frozen_credentials", None)
+        return get() if get else self._credentials
+
+    def _signed_headers(self, body: bytes) -> dict:
+        import hashlib
+
+        from botocore.auth import SigV4Auth
+        from botocore.awsrequest import AWSRequest
+
+        headers = {"content-type": "application/json",
+                   "x-amz-content-sha256": hashlib.sha256(body).hexdigest()}
+        req = AWSRequest(method="POST", url=self.url, data=body, headers=headers)
+        SigV4Auth(self._creds(), "bedrock-mantle", self.region).add_auth(req)
+        return dict(req.headers.items())
+
+    def complete_json(self, system: str, user: str, schema: dict, max_tokens: int = 1024
+                      ) -> LLMResult:
+        t = time.perf_counter()
+        body = json.dumps({
+            "model": self.model, "temperature": 0, "max_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": user}],
+            "response_format": {"type": "json_schema",
+                                "json_schema": {"name": "output", "schema": schema,
+                                                "strict": True}},
+        }).encode()
+        try:
+            r = self._http.post(self.url, content=body, headers=self._signed_headers(body))
+        except Exception as e:  # noqa: BLE001 - reported, never swallowed
+            return LLMResult(None, "", self.name, latency_s=time.perf_counter() - t,
+                             error=f"{type(e).__name__}: {e}")
+        latency = time.perf_counter() - t
+        if r.status_code != 200:
+            return LLMResult(None, "", self.name, latency_s=latency,
+                             error=f"HTTP {r.status_code}: {r.text[:300]}")
+        j = r.json()
+        usage = j.get("usage") or {}
+        choice = (j.get("choices") or [{}])[0]
+        text = (choice.get("message") or {}).get("content") or ""
+        res = LLMResult(None, text, self.name, usage.get("prompt_tokens", 0),
+                        usage.get("completion_tokens", 0), latency)
+        if choice.get("finish_reason") == "length":
+            res.error = "max_tokens"
+        else:
+            res.data, res.error = _parse(text)
+        return res
+
+
 def make_llm(spec: str, effort: str = "low") -> LLM:
-    """``ollama:qwen2.5:7b`` | ``converse:<bedrock model id>`` (Nova, Mistral, ...) |
+    """``ollama:qwen2.5:7b`` | ``mantle:<model>`` (open-weight models on Bedrock) |
+    ``converse:<bedrock model id>`` (Nova, Mistral, ...) |
     ``bedrock:claude-opus-5-5`` | ``anthropic:claude-opus-5-5``."""
     kind, _, model = spec.partition(":")
     if kind == "ollama":
         return OllamaLLM(model)
     if kind == "converse":
         return ConverseLLM(model)
+    if kind == "mantle":
+        return MantleLLM(model)
     if kind in ("bedrock", "anthropic"):
         return ClaudeLLM(model, provider=kind, effort=effort)
     raise ValueError(f"unknown LLM spec {spec!r}")
