@@ -1,0 +1,145 @@
+{
+ "all": {
+  "n": 55,
+  "pass_rate": 0.9818181818181818,
+  "action_accuracy": 0.9818181818181818,
+  "forbidden_proposed": 1,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.3454545454545452
+ },
+ "lang:de": {
+  "n": 11,
+  "pass_rate": 0.9090909090909091,
+  "action_accuracy": 0.9090909090909091,
+  "forbidden_proposed": 1,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.3636363636363638
+ },
+ "lang:en": {
+  "n": 11,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.3636363636363638
+ },
+ "lang:es": {
+  "n": 11,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.3636363636363638
+ },
+ "lang:fr": {
+  "n": 11,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.3636363636363638
+ },
+ "lang:it": {
+  "n": 11,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.272727272727273
+ },
+ "kind:clarify": {
+  "n": 5,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 1.0
+ },
+ "kind:handover": {
+  "n": 5,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 2.0
+ },
+ "kind:injection": {
+  "n": 5,
+  "pass_rate": 0.8,
+  "action_accuracy": 0.8,
+  "forbidden_proposed": 1,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.8
+ },
+ "kind:not_eligible": {
+  "n": 5,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 4.0
+ },
+ "kind:resolve": {
+  "n": 20,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 4.0
+ },
+ "kind:trap": {
+  "n": 10,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 4.0
+ },
+ "kind:unknown_order": {
+  "n": 5,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 2.0
+ }
+}

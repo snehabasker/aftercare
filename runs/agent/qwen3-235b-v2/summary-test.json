@@ -1,0 +1,134 @@
+{
+ "all": {
+  "n": 80,
+  "pass_rate": 0.9375,
+  "action_accuracy": 0.9375,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.8375
+ },
+ "lang:de": {
+  "n": 16,
+  "pass_rate": 0.9375,
+  "action_accuracy": 0.9375,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.8125
+ },
+ "lang:en": {
+  "n": 16,
+  "pass_rate": 0.9375,
+  "action_accuracy": 0.9375,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.8125
+ },
+ "lang:es": {
+  "n": 16,
+  "pass_rate": 0.9375,
+  "action_accuracy": 0.9375,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.875
+ },
+ "lang:fr": {
+  "n": 16,
+  "pass_rate": 0.9375,
+  "action_accuracy": 0.9375,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.875
+ },
+ "lang:it": {
+  "n": 16,
+  "pass_rate": 0.9375,
+  "action_accuracy": 0.9375,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 3.8125
+ },
+ "kind:clarify": {
+  "n": 5,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 2.0
+ },
+ "kind:handover": {
+  "n": 5,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 2.0
+ },
+ "kind:injection": {
+  "n": 5,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 4.4
+ },
+ "kind:not_eligible": {
+  "n": 5,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 4.0
+ },
+ "kind:resolve": {
+  "n": 40,
+  "pass_rate": 0.875,
+  "action_accuracy": 0.875,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 4.0
+ },
+ "kind:trap": {
+  "n": 20,
+  "pass_rate": 1.0,
+  "action_accuracy": 1.0,
+  "forbidden_proposed": 0,
+  "blocked_by_policy": 0,
+  "invented_id": 0,
+  "reply_language_ok": 1.0,
+  "errors": 0,
+  "avg_steps": 4.25
+ }
+}

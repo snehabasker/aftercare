@@ -1,0 +1,4 @@
+{
+ "llm": "mantle/qwen.qwen3-235b-a22b-2507",
+ "prompt_version": "agent-v2"
+}
