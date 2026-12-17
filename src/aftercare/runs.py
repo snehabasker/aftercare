@@ -77,6 +77,14 @@ def grades_path(run_dir: Path, judge_name: str) -> Path:
     return run_dir / f"grades-{safe}.jsonl"
 
 
+TRANSIENT_ERRORS = ("ConnectError", "ReadTimeout", "ConnectTimeout", "RemoteProtocolError",
+                    "HTTP 429", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504")
+
+
+def _transient(error: str | None) -> bool:
+    return bool(error) and error.startswith(TRANSIENT_ERRORS)
+
+
 def run_grades(run_dir: Path, questions: list[Question], judge: LLM | None, *,
                fresh: bool = False, progress=None) -> list[Grade]:
     qmap = {q.id: q for q in questions}
@@ -88,7 +96,12 @@ def run_grades(run_dir: Path, questions: list[Question], judge: LLM | None, *,
     stale = [r for r in existing if r.get("judge_version") != JUDGE_VERSION]
     if stale:
         raise ValueError(f"{path} has grades from another judge version; use --fresh")
-    done = {(r["qid"], r["lang"]) for r in existing}
+    # transport failures (DNS, timeouts) are retried on the next run; model failures are kept
+    keep = [r for r in existing if not _transient(r.get("judge_error"))]
+    if len(keep) < len(existing):
+        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in keep),
+                        encoding="utf-8")
+    done = {(r["qid"], r["lang"]) for r in keep}
     todo = [a for a in answers if a.qid in qmap and (a.qid, a.lang) not in done]
     for i, a in enumerate(todo):
         g = grade(qmap[a.qid], a, judge)

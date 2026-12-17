@@ -178,3 +178,33 @@ def test_invariance_translates_judges_and_reports(tmp_path, q_answerable):
     n_calls = len(translator.calls)
     run_invariance(run, [q_answerable], labels, translator, judge)  # resume: nothing redone
     assert len(translator.calls) == n_calls == 4
+
+
+def test_regrade_retries_transport_errors_but_keeps_model_failures(tmp_path, retriever, q_answerable):
+    from aftercare.llm import LLMResult
+
+    class Flaky:
+        name = "flaky"
+
+        def __init__(self, error):
+            self.error, self.calls = error, 0
+
+        def complete_json(self, system, user, schema, max_tokens=1024):
+            self.calls += 1
+            if self.error:
+                return LLMResult(None, "", self.name, error=self.error)
+            return LLMResult({"reason": "r", "verdict": "correct"}, "", self.name)
+
+    run = tmp_path / "r"
+    run_answers(run, [q_answerable], ok_llm(), retriever, langs=["fr"])
+    g = run_grades(run, [q_answerable], Flaky("ConnectError: [Errno 11001] getaddrinfo failed"))
+    assert all(x.verdict is None for x in g)
+    g = run_grades(run, [q_answerable], Flaky(None))  # same judge name: transport errors retried
+    assert len(g) == 1 and g[0].verdict == "correct"
+
+    run2 = tmp_path / "r2"
+    run_answers(run2, [q_answerable], ok_llm(), retriever, langs=["fr"])
+    run_grades(run2, [q_answerable], Flaky("invalid JSON: Expecting value"))
+    again = Flaky(None)
+    g = run_grades(run2, [q_answerable], again)
+    assert again.calls == 0 and g[0].verdict is None  # a model failure is a result, not retried
