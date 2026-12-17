@@ -1,0 +1,22 @@
+{
+ "assistant": {
+  "version": "assistant-v1",
+  "sha": "c4550450267261bb"
+ },
+ "judge": {
+  "version": "judge-v1",
+  "sha": "2bdee2603cdc0402"
+ },
+ "router": {
+  "version": "router-v1",
+  "sha": "9c19536e4c236633"
+ },
+ "translate": {
+  "version": "translate-v1",
+  "sha": "73271bfefa3e2217"
+ },
+ "agent": {
+  "version": "agent-v1",
+  "sha": "b4cf3380c05fd49e"
+ }
+}

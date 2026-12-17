@@ -15,6 +15,7 @@ ROUTER_TRAIN = Path("eval/router_train.jsonl")
 EMB_CACHE = Path("data/emb")
 RESULTS = Path("results")
 RUNS = Path("runs")
+AGENT_EVAL = Path("eval/agent")
 
 
 def make_embedder(name: str):
@@ -122,6 +123,48 @@ def cmd_run(a) -> None:
                           k=a.k, fresh=a.fresh, progress=progress)
     errors = sum(1 for x in answers if x.error)
     print(f"{len(answers)} answers in {RUNS / a.name} ({errors} errors)")
+
+
+def cmd_agent_eval(a) -> None:
+    from .agent import format_agent_summary, load_scenarios, run_agent_eval, summarize_agent
+    from .llm import make_llm
+    from .policy import load_orders
+
+    llm = make_llm(a.llm, effort=a.effort)
+    langs = a.langs.split(",") if a.langs else LANGS
+    retriever = _retriever(None) if a.policy_search else None
+
+    def progress(i, n, run):
+        if i % 10 == 0 or i == n:
+            print(f"  {i}/{n} conversations", file=sys.stderr, flush=True)
+
+    scores = run_agent_eval(RUNS / "agent" / a.name, load_scenarios(AGENT_EVAL / "scenarios.jsonl",
+                                                                    a.split),
+                            load_orders(AGENT_EVAL / "orders.json"), llm, retriever,
+                            langs=langs, progress=progress)
+    summary = summarize_agent(scores)
+    print(format_agent_summary(summary))
+    out = RUNS / "agent" / a.name / f"summary-{a.split}.json"
+    out.write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    print(f"wrote {out}")
+
+
+def cmd_agent(a) -> None:
+    """One conversation turn with the resolution agent, printing every tool call."""
+    from .agent import Tools, run_agent
+    from .judge import detect_lang
+    from .llm import make_llm
+    from .policy import load_orders
+
+    lang = a.lang or detect_lang(a.message) or "en"
+    run = run_agent("cli", a.message, lang, make_llm(a.llm, effort=a.effort),
+                    Tools(load_orders(AGENT_EVAL / "orders.json"), None, lang))
+    for i, s in enumerate(run.steps, 1):
+        print(f"{i}. {json.dumps(s['call'], ensure_ascii=False)}\n   -> "
+              f"{json.dumps(s['result'], ensure_ascii=False)[:300]}")
+    print(f"\nproposed: {run.final_action}   blocked: {run.rejected or '-'}   "
+          f"invented ids: {run.invented_ids or '-'}   status: {run.status}")
+    print(f"\n{run.reply}")
 
 
 def cmd_grade(a) -> None:
@@ -287,6 +330,20 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--judge", required=True)
     s.add_argument("--effort", default="low")
 
+    s = sub.add_parser("agent-eval", help="resolution agent on eval/agent/scenarios.jsonl")
+    s.add_argument("--name", required=True)
+    s.add_argument("--llm", required=True)
+    s.add_argument("--split", default="dev", choices=["dev", "test", "all"])
+    s.add_argument("--langs")
+    s.add_argument("--effort", default="low")
+    s.add_argument("--policy-search", action="store_true", help="enable the search_policy tool")
+
+    s = sub.add_parser("agent", help="one turn with the resolution agent (shows tool calls)")
+    s.add_argument("message")
+    s.add_argument("--llm", required=True)
+    s.add_argument("--lang")
+    s.add_argument("--effort", default="low")
+
     s = sub.add_parser("ask", help="ask the deployed assistant (SigV4-signed function URL call)")
     s.add_argument("question")
     s.add_argument("--url", required=True, help="terraform -chdir=deploy/aws output function_url")
@@ -298,7 +355,7 @@ def main(argv: list[str] | None = None) -> None:
      "eval-router": cmd_eval_router, "run": cmd_run, "grade": cmd_grade, "label": cmd_label,
      "calibrate": cmd_calibrate, "train-router": cmd_train_router,
      "package": cmd_package, "ask": cmd_ask,
-     "invariance": cmd_invariance}[a.cmd](a)
+     "invariance": cmd_invariance, "agent-eval": cmd_agent_eval, "agent": cmd_agent}[a.cmd](a)
 
 
 if __name__ == "__main__":
