@@ -45,6 +45,10 @@ Generated code that runs is not code that is right. Each of these is a commit:
 | 232 of 355 answers "ungraded" | gpt-oss-120b ignored the strict JSON schema (15 of 16 dev judgements invalid) | judge switched to DeepSeek V3.2 after a 16-answer dev comparison (`39af7e5`) |
 | Italian accuracy 0.19 instead of 0.64 | 37 DNS failures on my network were scored as wrong answers | transport errors are retried, model errors are kept (`b97208e`) |
 | Deploy failed at the last step | new accounts are capped at 3 GB per serverless endpoint | `735f35d` |
+| Every `terraform apply` re-uploaded 650 MB | a multipart upload's S3 ETag is not the file's MD5, so `etag = filemd5(...)` always differs | content-addressed key instead (`test_terraform_does_not_reupload_or_collide`) |
+| Lambda failed to start on the first live call | `corpus.py` imported lxml (build-time only) at module level; unit tests had every package installed | lazy import; test imports the Lambda modules with build-time packages blocked |
+| Endpoint returned `["{...}", "application/json"]` | the Hugging Face container sends `output_fn`'s return value as the body; the `(body, type)` tuple is the scikit-learn container's convention, and the unit test had asserted that | return the body only; test asserts the body parses to the object |
+| Agent dev run: prompt injection worked in 3/5 languages | the policy guard held, but the model relabelled a product with no described fault as "defect", which made a free repair eligible | agent-v2: the issue comes only from what the customer describes; test split run once afterwards (0/5) |
 | Hybrid retrieval won on dev (0.66 vs 0.64 recall@5) and lost on test (0.62 vs 0.73) | small dev set | kept the dev choice and reported both; moving the method after seeing test would be tuning on test |
 
 ## Provenance
@@ -55,3 +59,11 @@ Generated code that runs is not code that is right. Each of these is a commit:
   versions are LLM translations, not yet reviewed by native speakers. This is a limitation, and
   the translation-invariance test (`aftercare invariance`) exists because of it.
 * Orders, products and the store are synthetic.
+
+## What I would do differently
+
+* **Ship code separately from weights.** Model code and the 650 MB of weights share one
+  archive, so a one-line fix to `output_fn` meant another 19-minute upload. The fix is a
+  container that reads code from its own small artifact.
+* **Run a container contract test before deploying**, not just unit tests of the handler
+  functions. Two of the live bugs were about the container's conventions, not my logic.
