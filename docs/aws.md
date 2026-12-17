@@ -33,7 +33,9 @@ Bedrock. What we measured there (December 2026):
 
 So embeddings run on SageMaker (the same multilingual-e5-base used offline, so the
 benchmark's retrieval numbers carry over), generation uses Qwen3-235B, and the judge is
-gpt-oss-120b: a different model family from the generator, so it does not grade its own answers.
+DeepSeek V3.2: a different family from every generator (Qwen, Ministral), so no judge grades its
+own family. gpt-oss-120b was the first choice but ignores the strict schema (15 of 16 dev
+judgements were empty or invalid JSON); DeepSeek V3.2 and Qwen3-32B returned 16/16.
 On an account with full Bedrock access, `--llm bedrock:claude-opus-5-5` (Claude through
 bedrock-mantle) and `--embedder titan` work too (`llm.py`, `aws.py`).
 
@@ -65,8 +67,8 @@ The benchmark on Bedrock (no Lambda needed; it calls bedrock-mantle directly):
 
 ```powershell
 aftercare run   --name qwen3-235b-bedrock-mono --llm mantle:qwen.qwen3-235b-a22b-2507 --split all
-aftercare grade --name qwen3-235b-bedrock-mono --judge mantle:openai.gpt-oss-120b
-aftercare grade --name qwen7b-mono --judge mantle:openai.gpt-oss-120b   # judge the local runs too
+aftercare grade --name qwen3-235b-bedrock-mono --judge mantle:deepseek.v3.2
+aftercare grade --name qwen7b-mono --judge mantle:deepseek.v3.2   # judge the local runs too
 ```
 
 Then **tear down**: `terraform -chdir=deploy/aws destroy -var aws_profile=aftercare`.
@@ -76,7 +78,7 @@ Then **tear down**: `terraform -chdir=deploy/aws destroy -var aws_profile=afterc
 | item | volume | order of magnitude |
 |---|---|---|
 | Qwen3-235B answers | 355 answers x ~2.5k in / ~0.3k out | well under a dollar |
-| gpt-oss-120b judge | ~250 graded answers per run x 4 runs | well under a dollar |
+| DeepSeek V3.2 judge | ~250 graded answers per run x 4 runs | well under a dollar |
 | SageMaker serverless (4 GB) + Lambda | a few hundred invocations | cents |
 | S3 (e5 archive) | ~1 GB while deployed | cents |
 
