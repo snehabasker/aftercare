@@ -183,11 +183,76 @@ class FakeLLM:
         return LLMResult(data, text, self.name, len(user) // 4, len(text) // 4, 0.0, err)
 
 
+class ConverseLLM:
+    """Any Bedrock text model (Amazon Nova, Mistral, ...) through the model-neutral Converse API.
+
+    JSON output is obtained by offering exactly one tool whose input schema is the wanted schema
+    and requiring the model to call it (``toolChoice: any``); the tool input *is* the answer.
+    A model that answers in text instead is parsed as JSON, and fails loudly if it is not.
+    """
+
+    TOOL = "respond"
+
+    def __init__(self, model: str, region: str | None = None, client=None):
+        self.model = model
+        self.name = f"converse/{model}"
+        if client is None:
+            import boto3
+
+            region = region or os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION")
+            if not region:
+                raise ValueError("Bedrock needs AWS_REGION (e.g. eu-north-1)")
+            client = boto3.client("bedrock-runtime", region_name=region)
+        self._client = client
+
+    def complete_json(self, system: str, user: str, schema: dict, max_tokens: int = 1024
+                      ) -> LLMResult:
+        t = time.perf_counter()
+        try:
+            resp = self._client.converse(
+                modelId=self.model,
+                system=[{"text": system}],
+                messages=[{"role": "user", "content": [{"text": user}]}],
+                inferenceConfig={"maxTokens": max_tokens, "temperature": 0},
+                toolConfig={
+                    "tools": [{"toolSpec": {"name": self.TOOL,
+                                            "description": "Return the answer in this format.",
+                                            "inputSchema": {"json": schema}}}],
+                    "toolChoice": {"any": {}},
+                },
+            )
+        except Exception as e:  # noqa: BLE001 - reported, never swallowed
+            return LLMResult(None, "", self.name, latency_s=time.perf_counter() - t,
+                             error=f"{type(e).__name__}: {e}")
+        usage = resp.get("usage", {})
+        res = LLMResult(None, "", self.name, usage.get("inputTokens", 0),
+                        usage.get("outputTokens", 0), time.perf_counter() - t)
+        blocks = resp.get("output", {}).get("message", {}).get("content", [])
+        for b in blocks:
+            if "toolUse" in b and b["toolUse"].get("name") == self.TOOL:
+                data = b["toolUse"].get("input")
+                res.text = json.dumps(data, ensure_ascii=False)
+                if isinstance(data, dict):
+                    res.data = data
+                else:
+                    res.error = "tool input is not an object"
+                return res
+        res.text = "".join(b.get("text", "") for b in blocks)
+        if resp.get("stopReason") == "max_tokens":
+            res.error = "max_tokens"
+        else:
+            res.data, res.error = _parse(res.text)
+        return res
+
+
 def make_llm(spec: str, effort: str = "low") -> LLM:
-    """``ollama:qwen2.5:7b`` | ``bedrock:claude-opus-5-5`` | ``anthropic:claude-opus-5-5``."""
+    """``ollama:qwen2.5:7b`` | ``converse:<bedrock model id>`` (Nova, Mistral, ...) |
+    ``bedrock:claude-opus-5-5`` | ``anthropic:claude-opus-5-5``."""
     kind, _, model = spec.partition(":")
     if kind == "ollama":
         return OllamaLLM(model)
+    if kind == "converse":
+        return ConverseLLM(model)
     if kind in ("bedrock", "anthropic"):
         return ClaudeLLM(model, provider=kind, effort=effort)
     raise ValueError(f"unknown LLM spec {spec!r}")

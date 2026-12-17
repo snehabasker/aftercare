@@ -252,3 +252,45 @@ def test_labelling_session(tmp_path, q_answerable):
     assert {(r["lang"], r["label"]) for r in labels} == {("en", "correct"), ("fr", "incorrect")} or \
         {(r["lang"], r["label"]) for r in labels} == {("fr", "correct"), ("en", "incorrect")}
     assert np.isfinite(len(labels))
+
+
+class FakeConverse:
+    def __init__(self, resp):
+        self.resp = resp
+        self.kw = None
+
+    def converse(self, **kw):
+        self.kw = kw
+        return self.resp
+
+
+def test_converse_tool_output_is_the_json():
+    from aftercare.llm import ConverseLLM
+
+    client = FakeConverse({"output": {"message": {"content": [
+        {"toolUse": {"name": "respond", "input": {"intent": "troubleshooting"}}}]}},
+        "usage": {"inputTokens": 12, "outputTokens": 4}, "stopReason": "tool_use"})
+    llm = ConverseLLM("amazon.nova-lite", client=client)
+    res = llm.complete_json("sys", "hi", {"type": "object"})
+    assert res.data == {"intent": "troubleshooting"} and res.input_tokens == 12
+    assert client.kw["toolConfig"]["toolChoice"] == {"any": {}}
+    assert client.kw["toolConfig"]["tools"][0]["toolSpec"]["inputSchema"]["json"] == {"type": "object"}
+    assert client.kw["inferenceConfig"]["temperature"] == 0
+
+
+def test_converse_text_fallback_and_errors():
+    from aftercare.llm import ConverseLLM
+
+    ok = ConverseLLM("m", client=FakeConverse({"output": {"message": {"content": [
+        {"text": '{"a": 1}'}]}}, "stopReason": "end_turn"}))
+    assert ok.complete_json("s", "u", {}).data == {"a": 1}
+    bad = ConverseLLM("m", client=FakeConverse({"output": {"message": {"content": [
+        {"text": "sure!"}]}}, "stopReason": "end_turn"}))
+    assert bad.complete_json("s", "u", {}).error.startswith("invalid JSON")
+
+    class Boom:
+        def converse(self, **kw):
+            raise RuntimeError("AccessDeniedException")
+
+    res = ConverseLLM("m", client=Boom()).complete_json("s", "u", {})
+    assert res.data is None and "AccessDenied" in res.error
