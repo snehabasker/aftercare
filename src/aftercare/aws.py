@@ -20,7 +20,7 @@ TITAN_MODEL = "amazon.titan-embed-text-v2:0"
 def _region() -> str:
     region = os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION")
     if not region:
-        raise ValueError("set AWS_REGION (e.g. eu-west-3)")
+        raise ValueError("set AWS_REGION (e.g. eu-north-1)")
     return region
 
 

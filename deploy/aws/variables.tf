@@ -1,7 +1,7 @@
 variable "region" {
   description = "AWS region for every resource; Bedrock (Claude + Titan) is called in the same region."
   type        = string
-  default     = "eu-west-3" # Paris
+  default     = "eu-north-1" # Stockholm
 }
 
 variable "aws_profile" {

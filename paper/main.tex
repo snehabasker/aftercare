@@ -1,0 +1,127 @@
+% Draft. For submission, move the body into the official ACL template (acl.sty, review mode),
+% anonymise, and check every bib entry against the published version.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{Does the Judge Speak Your Language?\\
+Calibrating LLM-as-a-Judge for Multilingual Post-Purchase Question Answering\\
+on Parallel EU Consumer Law}
+\author{Sneha Basker}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Customer-service assistants that answer post-purchase questions (faulty goods, returns,
+warranties, repairs) must be evaluated in every language they serve, and large-scale
+evaluation increasingly relies on an LLM as the judge. We ask whether such a judge is equally
+trustworthy across languages. We build a small, fully parallel benchmark from the official
+English, French, German, Spanish and Italian texts of three EU consumer-law directives: 71
+customer questions, each written in all five languages and grounded in paragraph-level
+provisions whose identifiers are shared across language versions, plus troubleshooting and
+out-of-scope questions that the assistant should hand over. Because gold provisions are
+language-independent, the same gold labels score retrieval, intent routing, answer
+correctness and hand-over behaviour in every language. We find that (i) \todo{retrieval
+finding}, (ii) an intent router trained on 70 English examples transfers to the other four
+languages with \todo{x} accuracy, and (iii) the LLM judge's agreement with human labels
+\todo{differs / does not differ} across languages; a controlled translation-invariance test,
+which judges the same answers after translation, shows \todo{finding}. We release the
+benchmark, code and deployment recipe.
+\end{abstract}
+
+\section{Introduction}
+After a purchase, customers ask questions whose answers are fixed by law: how long the seller
+is liable for a defect, whether a return within 14 days needs a reason, who pays for shipping
+a faulty item back, whether a manufacturer may refuse a repair. In the EU these rules are
+harmonised by directives that exist in every official language, while customers write in
+their own. An assistant for this setting must (a) route the message to the right flow,
+(b) retrieve the governing provision, (c) answer in the customer's language, and (d) hand over
+when the question is not a legal one.
+
+Evaluating such a system in five languages by hand is expensive, so teams turn to an LLM as
+the judge \cite{zheng2023judging,liu2023geval}. Prior work reports that LLM evaluators can be
+less reliable outside English \cite{hada2024multilingual} and can favour their own outputs
+\cite{panickssery2024self}. A practical question follows: \emph{before an LLM judge is allowed
+to decide what ships in a language, how much does its agreement with humans in that language
+need to be checked?}
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A parallel five-language post-purchase QA benchmark grounded in paragraph-level
+provisions of three EU directives, with intents, gold provisions, gold facts and
+hand-over cases (\S\ref{sec:data}).
+\item Retrieval and routing results in monolingual and cross-lingual settings
+(\S\ref{sec:retrieval}).
+\item A judge-calibration protocol: rules first, an LLM judge for meaning, agreement with
+human labels reported per language, and a translation-invariance test that isolates the
+judge's language effect from answer quality (\S\ref{sec:judge}).
+\end{enumerate}
+
+\section{Related work}
+\paragraph{Parallel legal text.} EU legislation is a classic multilingual resource;
+MultiEURLEX \cite{chalkidis2021multieurlex} uses it for cross-lingual classification, and
+LEXTREME \cite{niklaus2023lextreme} collects multilingual legal tasks. Legal reasoning benchmarks
+such as LegalBench \cite{guha2023legalbench} are largely English. We use parallel legislation
+for consumer-facing question answering instead.
+\paragraph{Multilingual retrieval.} Dense multilingual encoders \cite{wang2024me5} close much
+of the gap left by lexical retrieval \cite{robertson2009bm25} across languages; MIRACL
+\cite{zhang2023miracl} evaluates monolingual retrieval in many languages.
+\paragraph{LLM-as-a-judge.} \todo{position against \cite{zheng2023judging,liu2023geval,
+hada2024multilingual,panickssery2024self}}.
+
+\section{Benchmark}\label{sec:data}
+\paragraph{Corpus.} We take the Official Journal XHTML of Directive (EU) 2019/771 (sale of
+goods), Directive 2011/83/EU (consumer rights; original text) and Directive (EU) 2024/1799
+(right to repair) from the EU Publications Office in EN, FR, DE, ES and IT, and split each
+article into numbered paragraphs. Paragraph numbering is not always identical across language
+versions (e.g.\ the Spanish text numbers definitions that English lays out as a table); where
+the split differs, the article is kept whole in all languages, so every chunk identifier
+(e.g.\ \texttt{SGD:10(1)}) names the same provision in all five languages. This yields 215
+chunks per language.
+\paragraph{Questions.} 71 questions in seven intents (Table~\ref{tab:intents}): 59 answerable
+(each with 1--2 gold chunks and 1--2 gold facts in English) and 12 that should be handed over
+(product troubleshooting, out of scope). Questions were written in English with the help of an
+LLM and translated into the other four languages with an LLM; the legal texts are the official
+translations. Each third question of every intent forms the dev split (26), the rest the test
+split (45). \todo{limitations: synthetic questions, single annotator}.
+
+\section{Retrieval and routing}\label{sec:retrieval}
+\todo{Table: recall@5 / nDCG@10, BM25 / dense (multilingual-e5-base) / hybrid RRF, mono vs
+cross-lingual (English corpus only), per language, test split. Note: hybrid was selected on dev
+(0.664 vs 0.636 recall@5) but dense is better on test (0.730 vs 0.624).}
+
+\todo{Router: logistic regression on e5 embeddings, trained on 70 English utterances (10 per
+intent); intent accuracy and answer-vs-handover accuracy per language.}
+
+\section{Answer quality and the judge}\label{sec:judge}
+\todo{Generators: Qwen2.5-7B, Ministral-3-8B (local), Claude Opus 5.5 (Bedrock). Rules:
+handover, wrong language, errors. Judge: correct/partial/incorrect vs gold facts.}
+
+\todo{Calibration: human labels on EN and FR answers; exact agreement, Cohen's $\kappa$
+\cite{cohen1960kappa}, leniency per language and per judge.}
+
+\todo{Translation invariance: judge verdicts on the same labelled answers translated into
+FR/DE/ES/IT; consistency with the English verdict and flips toward leniency.}
+
+\section{Deployment}
+The deployed assistant runs as an AWS Lambda function: Titan V2 embeddings, the router as a
+SageMaker serverless endpoint, hybrid retrieval over the bundled corpus and Claude on Amazon
+Bedrock, with per-request logs for an A/B comparison of retrieval arms. \todo{live numbers}.
+
+\section{Limitations}
+Questions are synthetic and few; one annotator labelled answers, in the two languages they
+read (EN, FR); non-English questions are machine translations; the Consumer Rights Directive
+text is the original 2011 version without later amendments; the corpus covers EU directives
+only, not national transpositions, which can be more generous (e.g.\ longer guarantee periods).
+The assistant is a research prototype and not legal advice.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}

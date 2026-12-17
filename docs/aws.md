@@ -20,16 +20,16 @@ Everything is pay-per-request: nothing costs money while idle except the S3 obje
 
 1. **Credentials** - in your own terminal (never paste keys into a chat or a file in the repo):
    `aws configure --profile aftercare` (access key of an IAM user with admin rights on this
-   demo account) or `aws login --profile aftercare`. Region: `eu-west-3` (Paris).
-2. **Bedrock model access** - Bedrock console, region eu-west-3, *Model access*: enable
+   demo account) or `aws login --profile aftercare`. Region: `eu-north-1` (Stockholm).
+2. **Bedrock model access** - Bedrock console, region eu-north-1, *Model access*: enable
    *Titan Text Embeddings V2* and *Anthropic Claude Opus 5.5* (and Claude Opus 4.8, the
    refusal fallback). Anthropic models ask for a short use-case form the first time.
-3. `cp .env.example .env` and set `AWS_PROFILE=aftercare`, `AWS_REGION=eu-west-3`.
+3. `cp .env.example .env` and set `AWS_PROFILE=aftercare`, `AWS_REGION=eu-north-1`.
 
 ## Build, deploy, test
 
 ```powershell
-$env:AWS_PROFILE="aftercare"; $env:AWS_REGION="eu-west-3"
+$env:AWS_PROFILE="aftercare"; $env:AWS_REGION="eu-north-1"
 aftercare eval-retrieval --embedder titan --split dev   # embeds the corpus once (cached in data/emb)
 aftercare train-router --embedder titan                  # models/router-titan-v2-1024.json
 aftercare eval-router --router titan
@@ -51,7 +51,7 @@ aftercare grade --name qwen7b-mono --judge bedrock:claude-opus-5-5   # judge the
 
 Then **tear down**: `terraform -chdir=deploy/aws destroy -var aws_profile=aftercare`.
 
-## Cost (estimate, check the Bedrock price page for eu-west-3)
+## Cost (estimate, check the Bedrock price page for eu-north-1)
 
 | item | volume | order of magnitude |
 |---|---|---|

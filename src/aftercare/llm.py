@@ -119,7 +119,7 @@ class ClaudeLLM:
             raise ValueError(f"unknown provider {self.provider!r}")
         region = region or os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION")
         if not region:
-            raise ValueError("Bedrock needs AWS_REGION (e.g. eu-west-3)")
+            raise ValueError("Bedrock needs AWS_REGION (e.g. eu-north-1)")
         fallback = os.getenv("AFTERCARE_BEDROCK_FALLBACK_MODEL") or BEDROCK_FALLBACK
         return anthropic.AnthropicBedrockMantle(
             aws_region=region,
