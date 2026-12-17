@@ -8,8 +8,8 @@ Every request writes one JSON log line (no question text: only ids, intent, vari
 tokens, latency) so CloudWatch Logs Insights can compare A/B variants. The variant is a
 deterministic hash of session_id, so a customer stays in one arm.
 
-Environment: AWS_REGION (set by Lambda), AFTERCARE_ROUTER_ENDPOINT, AFTERCARE_LLM
-(default bedrock:claude-opus-5-5), AFTERCARE_EFFORT (default low),
+Environment: AWS_REGION (set by Lambda), AFTERCARE_ROUTER_ENDPOINT (the SageMaker endpoint serving
+multilingual-e5-base + the router), AFTERCARE_LLM (default mantle:qwen.qwen3-235b-a22b-2507),
 AFTERCARE_AB ("hybrid,dense": the retrieval method per arm; one value = no experiment).
 """
 
@@ -25,22 +25,24 @@ from .assistant import HANDOVER_TEXT, answer
 from .judge import detect_lang
 
 _STATE: dict = {}
-ROOT = Path(__file__).resolve().parent / "bundle"  # corpus + Titan passage vectors
+ROOT = Path(__file__).resolve().parent / "bundle"  # corpus + e5 passage vectors
 
 
 def _state() -> dict:
     """Built once per Lambda container (cold start), reused across invocations."""
     if not _STATE:
-        from .aws import SageMakerRouter, TitanEmbedder
+        from .aws import SageMakerE5
         from .corpus import load_corpus
         from .llm import make_llm
         from .retrieval import Retriever
 
-        emb = TitanEmbedder()
-        _STATE["retriever"] = Retriever(load_corpus(ROOT / "corpus.jsonl"), emb,
+        e5 = SageMakerE5(os.environ["AFTERCARE_ROUTER_ENDPOINT"])
+        # passage vectors come from the bundle (same model, computed offline):
+        # a cold start embeds nothing
+        _STATE["retriever"] = Retriever(load_corpus(ROOT / "corpus.jsonl"), e5,
                                         cache_dir=ROOT / "emb")
-        _STATE["router"] = SageMakerRouter(os.environ["AFTERCARE_ROUTER_ENDPOINT"], emb)
-        _STATE["llm"] = make_llm(os.getenv("AFTERCARE_LLM", "bedrock:claude-opus-5-5"),
+        _STATE["router"] = e5
+        _STATE["llm"] = make_llm(os.getenv("AFTERCARE_LLM", "mantle:qwen.qwen3-235b-a22b-2507"),
                                  effort=os.getenv("AFTERCARE_EFFORT", "low"))
     return _STATE
 
@@ -77,9 +79,14 @@ def handler(event, context):  # noqa: ARG001 - Lambda signature
     variant = assign_variant(session, arms)
 
     st = _state()
-    intent, prob = st["router"].predict([question])[0]
+    router = st["router"]
+    if hasattr(router, "predict_with_vectors"):  # one endpoint call: intent + query vector
+        preds, vecs = router.predict_with_vectors([question])
+        (intent, prob), qvec = preds[0], vecs[0]
+    else:
+        (intent, prob), qvec = router.predict([question])[0], None
     a = answer(question, lang, "live", st["llm"], st["retriever"], intent=intent,
-               method=variant)
+               method=variant, query_vec=qvec if variant != "bm25" else None)
     latency_ms = round((time.perf_counter() - t) * 1000)
     print(json.dumps({"event": "answer", "variant": variant, "lang": lang, "intent": intent,
                       "intent_probability": round(prob, 3), "handover": a.handover,

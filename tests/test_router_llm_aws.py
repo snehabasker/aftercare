@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from aftercare import lambda_handler
-from aftercare.aws import SageMakerRouter, TitanEmbedder
+from aftercare.aws import SageMakerE5, TitanEmbedder
 from aftercare.labels import label_interactive
 from aftercare.llm import ClaudeLLM, FakeLLM, OllamaLLM
 from aftercare.retrieval import HashEmbedder
@@ -46,31 +46,109 @@ def test_embedding_router_fit_save_load(tmp_path):
         EmbeddingRouter.load(tmp_path / "r.json", Other())
 
 
-def test_sagemaker_inference_matches_numpy_router(tmp_path):
+class _FakeE5Model:
+    """Stands in for inference.Model (torch + weights): same router, HashEmbedder vectors."""
+
+    def __init__(self, inf, router_path):
+        self.router = inf.Router.load(router_path)
+
+    def embed(self, texts, kind):
+        return HashEmbedder().embed(texts, kind).tolist()
+
+
+def test_sagemaker_inference_router_matches_numpy_router(tmp_path):
     r = EmbeddingRouter(HashEmbedder()).fit(TRAIN, LABELS)
-    r.save(tmp_path / "model.json")
+    r.save(tmp_path / "router.json")
     inf = _inference_module()
-    model = inf.model_fn(str(tmp_path))
-    vecs = HashEmbedder().embed(["kettle leaks", "return parcel"], "query")
-    out = inf.predict_fn(inf.input_fn(json.dumps({"embeddings": vecs.tolist()})), model)
-    expected = r.predict_proba_vectors(vecs)
+    model = _FakeE5Model(inf, tmp_path / "router.json")
+    texts = ["kettle leaks", "return parcel"]
+    out = inf.predict_fn(inf.input_fn(json.dumps({"texts": texts, "kind": "query"})), model)
+    expected = r.predict_proba_vectors(HashEmbedder().embed(texts, "query"))
     assert out["intents"] == [r.classes[i] for i in expected.argmax(axis=1)]
     assert out["probabilities"] == pytest.approx(expected.max(axis=1).tolist())
-    with pytest.raises(ValueError, match="dimensions"):
-        inf.predict_fn([[0.1, 0.2]], model)
-    with pytest.raises(ValueError, match="expected"):
-        inf.input_fn(json.dumps({"instances": []}))
+    assert len(out["embeddings"]) == 2
+    passages = inf.predict_fn(inf.input_fn(json.dumps({"texts": texts, "kind": "passage"})), model)
+    assert set(passages) == {"embeddings"}  # no intents for passages
+
+
+@pytest.mark.parametrize("body,match", [
+    ({"instances": []}, "expected"),
+    ({"texts": []}, "expected"),
+    ({"texts": [1]}, "expected"),
+    ({"texts": ["a"] * 33}, "at most"),
+    ({"texts": ["a"], "kind": "document"}, "kind"),
+])
+def test_sagemaker_inference_rejects_bad_requests(body, match):
+    inf = _inference_module()
+    with pytest.raises(ValueError, match=match):
+        inf.input_fn(json.dumps(body))
+
+
+def test_sagemaker_inference_content_types():
+    inf = _inference_module()
     with pytest.raises(ValueError, match="content type"):
         inf.input_fn("{}", "text/csv")
+    assert inf.output_fn({"embeddings": []}, "*/*")[1] == "application/json"
+    with pytest.raises(ValueError, match="accept"):
+        inf.output_fn({}, "text/csv")
 
 
-def test_inference_script_is_python39_stdlib_only():
+def test_inference_script_imports_only_what_the_hf_container_has():
     src = (REPO / "deploy/sagemaker/inference.py").read_text(encoding="utf-8")
-    tree = ast.parse(src, feature_version=(3, 9))
+    tree = ast.parse(src, feature_version=(3, 10))  # the image runs Python 3.10
     imported = {n.names[0].name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import)}
     imported |= {n.module.split(".")[0] for n in ast.walk(tree)
                  if isinstance(n, ast.ImportFrom) and n.module}
-    assert imported <= {"__future__", "json", "math", "os"}
+    assert imported <= {"__future__", "json", "math", "os", "torch", "transformers"}
+
+
+@pytest.mark.slow
+def test_sagemaker_inference_embeddings_match_sentence_transformers(tmp_path):
+    """The endpoint's pooling must reproduce the offline passage vectors (same cache name)."""
+    st = pytest.importorskip("sentence_transformers")
+    from huggingface_hub import snapshot_download
+
+    from aftercare.package import E5_FILES, E5_MODEL
+
+    snap = Path(snapshot_download(E5_MODEL, allow_patterns=E5_FILES))
+    (tmp_path / "e5").mkdir()
+    for f in E5_FILES:
+        (tmp_path / "e5" / f).write_bytes((snap / f).read_bytes())
+    EmbeddingRouter(HashEmbedder()).fit(TRAIN, LABELS).save(tmp_path / "router.json")
+    inf = _inference_module()
+    model = inf.model_fn(str(tmp_path))
+    texts = ["Le vendeur doit réparer le produit défectueux.", "Rückgabe innerhalb von 14 Tagen"]
+    ours = np.asarray(model.embed(texts, "passage"))
+    ref = st.SentenceTransformer(E5_MODEL).encode(["passage: " + t for t in texts],
+                                                 normalize_embeddings=True)
+    assert np.abs(ours - ref).max() < 1e-4
+
+
+def test_package_router_bundles_e5_router_and_code(tmp_path):
+    import tarfile
+
+    from aftercare.package import E5_FILES, package_router
+
+    e5 = tmp_path / "e5"
+    e5.mkdir()
+    for f in E5_FILES:
+        (e5 / f).write_text("x")
+
+    class E5Name(HashEmbedder):
+        name = "multilingual-e5-base"
+
+    EmbeddingRouter(E5Name()).fit(TRAIN, LABELS).save(tmp_path / "router.json")
+    out = package_router(tmp_path / "router.json", tmp_path / "router.tar.gz", e5_dir=e5)
+    names = set(tarfile.open(out).getnames())
+    assert {"router.json", "code/inference.py"} <= names
+    assert {f"e5/{f}" for f in E5_FILES} <= names
+
+    EmbeddingRouter(HashEmbedder()).fit(TRAIN, LABELS).save(tmp_path / "hash.json")
+    with pytest.raises(ValueError, match="multilingual-e5-base"):
+        package_router(tmp_path / "hash.json", tmp_path / "x.tar.gz", e5_dir=e5)
+    (e5 / "model.safetensors").unlink()
+    with pytest.raises(FileNotFoundError, match="model.safetensors"):
+        package_router(tmp_path / "router.json", tmp_path / "x.tar.gz", e5_dir=e5)
 
 
 def test_llm_router_defaults_unparseable_to_handover():
@@ -178,12 +256,25 @@ def test_titan_and_sagemaker_clients():
     emb = TitanEmbedder(client=Bedrock(), dimensions=2)
     assert emb.embed(["a", "b"], "query").shape == (2, 2)
 
+    calls = []
+
     class Runtime:
         def invoke_endpoint(self, **kw):
-            assert kw["EndpointName"] == "ep" and len(json.loads(kw["Body"])["embeddings"]) == 1
-            return {"Body": FakeBody({"intents": ["troubleshooting"], "probabilities": [0.7]})}
+            body = json.loads(kw["Body"])
+            calls.append(body)
+            assert kw["EndpointName"] == "ep"
+            out = {"embeddings": [[0.6, 0.8]] * len(body["texts"])}
+            if body["kind"] == "query":
+                out |= {"intents": ["troubleshooting"], "probabilities": [0.7]}
+            return {"Body": FakeBody(out)}
 
-    assert SageMakerRouter("ep", emb, client=Runtime()).predict(["x"]) == [("troubleshooting", 0.7)]
+    e5 = SageMakerE5("ep", client=Runtime())
+    assert e5.name == "multilingual-e5-base"  # reuses the offline passage-vector cache
+    assert e5.predict(["x"]) == [("troubleshooting", 0.7)]
+    preds, vecs = e5.predict_with_vectors(["x"])
+    assert preds == [("troubleshooting", 0.7)] and vecs.shape == (1, 2)
+    assert e5.embed(["p1", "p2"], "passage").shape == (2, 2)
+    assert [c["kind"] for c in calls] == ["query", "query", "passage"]
 
 
 def test_lambda_handler(monkeypatch, retriever, capsys):
@@ -205,6 +296,30 @@ def test_lambda_handler(monkeypatch, retriever, capsys):
     assert lambda_handler.handler({"body": json.dumps({"question": ""})}, None)["statusCode"] == 400
     assert lambda_handler.handler({"body": json.dumps({"question": "x", "lang": "pl"})},
                                   None)["statusCode"] == 400
+
+
+def test_lambda_handler_uses_one_endpoint_call_and_its_query_vector(monkeypatch, retriever):
+    seen = {}
+
+    class E5:
+        def predict_with_vectors(self, texts):
+            return [("defect_guarantee", 0.8)], HashEmbedder().embed(texts, "query")
+
+        def predict(self, texts):
+            raise AssertionError("a second endpoint call")
+
+    real_search = retriever.search
+
+    def search(*a, **kw):
+        seen["query_vec"] = kw.get("query_vec")
+        return real_search(*a, **kw)
+
+    monkeypatch.setattr(retriever, "search", search)
+    llm = FakeLLM(lambda s, u: {"handover": False, "answer": "ok", "citations": []})
+    monkeypatch.setattr(lambda_handler, "_STATE", {"retriever": retriever, "router": E5(), "llm": llm})
+    monkeypatch.setenv("AFTERCARE_AB", "dense")
+    r = lambda_handler.handler({"body": json.dumps({"question": "broken kettle"})}, None)
+    assert r["statusCode"] == 200 and seen["query_vec"] is not None
 
 
 def test_ab_assignment_is_sticky_and_balanced():

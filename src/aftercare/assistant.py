@@ -94,12 +94,12 @@ def format_excerpts(retriever: Retriever, ids: list[str], lang: str) -> str:
 
 def answer(question: str, lang: str, qid: str, llm: LLM, retriever: Retriever, *,
            intent: str | None = None, corpus_lang: str | None = None, method: str = "hybrid",
-           k: int = 5) -> Answer:
+           k: int = 5, query_vec=None) -> Answer:
     """Answer one question. A routed handover intent skips retrieval and the LLM entirely."""
     if intent in HANDOVER_INTENTS:
         return Answer(qid, lang, intent, True, HANDOVER_TEXT[lang], [], model="router")
     corpus_lang = corpus_lang or lang
-    hits = retriever.search(question, lang, corpus_lang, method, k=k)
+    hits = retriever.search(question, lang, corpus_lang, method, k=k, query_vec=query_vec)
     ids = [h.id for h in hits]
     res = llm.complete_json(
         SYSTEM.format(language=LANG_NAME[lang]),

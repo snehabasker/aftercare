@@ -1,5 +1,6 @@
-# aftercare on AWS: the intent router as a SageMaker serverless endpoint, the assistant as a
-# Lambda function (function URL, IAM auth) calling Titan embeddings and Claude on Bedrock.
+# aftercare on AWS: multilingual-e5-base + the intent router as one SageMaker serverless
+# endpoint (query embedding and intent in a single call), the assistant as a Lambda function
+# (function URL, IAM auth) generating with an open-weight model on Bedrock (bedrock-mantle).
 #
 # Cost shape: everything is pay-per-request. Serverless SageMaker and Lambda cost nothing while
 # idle; Bedrock bills tokens. `terraform destroy` removes everything, the bucket included.
@@ -12,7 +13,6 @@ locals {
   partition   = data.aws_partition.this.partition
   archive     = abspath(var.router_archive)
   router_hash = substr(filemd5(local.archive), 0, 10)
-  titan_arn   = "arn:${local.partition}:bedrock:${var.region}::foundation-model/amazon.titan-embed-text-v2:0"
 }
 
 # --- router archive ------------------------------------------------------------------------
@@ -78,7 +78,7 @@ data "aws_iam_policy_document" "sagemaker" {
   }
   statement {
     sid = "PullManagedImage"
-    # The scikit-learn image lives in an AWS-owned ECR registry; the token call has no resource.
+    # The Hugging Face image lives in an AWS-owned ECR registry; the token call has no resource.
     actions = ["ecr:GetAuthorizationToken", "ecr:BatchGetImage",
     "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"]
     resources = ["*"]
@@ -105,9 +105,9 @@ resource "aws_iam_role_policy" "sagemaker" {
   policy = data.aws_iam_policy_document.sagemaker.json
 }
 
-data "aws_sagemaker_prebuilt_ecr_image" "sklearn" {
-  repository_name = "sagemaker-scikit-learn"
-  image_tag       = var.sklearn_image_tag
+data "aws_sagemaker_prebuilt_ecr_image" "hf" {
+  repository_name = "huggingface-pytorch-inference"
+  image_tag       = var.hf_image_tag
 }
 
 resource "aws_sagemaker_model" "router" {
@@ -115,7 +115,7 @@ resource "aws_sagemaker_model" "router" {
   execution_role_arn = aws_iam_role.sagemaker.arn
 
   primary_container {
-    image          = data.aws_sagemaker_prebuilt_ecr_image.sklearn.registry_path
+    image          = data.aws_sagemaker_prebuilt_ecr_image.hf.registry_path
     model_data_url = "s3://${aws_s3_bucket.models.id}/${aws_s3_object.router.key}"
     environment = {
       SAGEMAKER_PROGRAM          = "inference.py"
@@ -187,13 +187,8 @@ data "aws_iam_policy_document" "lambda" {
     resources = [aws_sagemaker_endpoint.router.arn]
   }
   statement {
-    sid       = "TitanEmbeddings"
-    actions   = ["bedrock:InvokeModel"]
-    resources = [local.titan_arn]
-  }
-  statement {
-    sid = "ClaudeOnBedrock"
-    # Claude through the Messages API on bedrock-mantle (SigV4). Not yet scoped to model ARNs:
+    sid = "GenerateOnBedrock"
+    # Chat completions on bedrock-mantle (SigV4). Not yet scoped to model ARNs:
     # narrow `resources` once a live AccessDenied shows their format (docs/aws.md).
     actions   = ["bedrock-mantle:CreateInference"]
     resources = ["*"]
@@ -213,7 +208,7 @@ resource "aws_lambda_function" "assistant" {
   handler          = "aftercare.lambda_handler.handler"
   filename         = abspath(var.lambda_zip)
   source_code_hash = filebase64sha256(abspath(var.lambda_zip))
-  memory_size      = 1024
+  memory_size      = 512
   timeout          = 90
 
   environment {

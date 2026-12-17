@@ -5,10 +5,12 @@
 - Corpus: `aftercare build-corpus` (EU Publications Office / Cellar; cached in data/raw)
 - Retrieval: `aftercare eval-retrieval --embedder e5|titan --split dev|test`
 - Router: `aftercare train-router --embedder ...`, `aftercare eval-router --router e5|titan|ollama:<m>`
-- Benchmark: `aftercare run --name <run> --llm ollama:<m>|bedrock:<m>`, then
-  `aftercare grade --name <run> --judge rules|ollama:<m>|bedrock:<m>`
+- Benchmark: `aftercare run --name <run> --llm ollama:<m>|mantle:<m>|bedrock:<m>`, then
+  `aftercare grade --name <run> --judge rules|ollama:<m>|mantle:<m>|bedrock:<m>`
 - Human labels: `aftercare label --name <run>`; agreement: `aftercare calibrate --grades runs/<run>/grades-*.jsonl`
-- AWS: docs/aws.md (Terraform in deploy/aws; `aftercare package router|lambda` first)
+- AWS: docs/aws.md (Terraform in deploy/aws; `aftercare package router|lambda` first). The
+  free-plan account is eu-north-1 only; Claude/Titan are blocked there, use `mantle:` models.
+- Slow test (downloads e5): `pytest -m slow`; run it after touching deploy/sagemaker/inference.py.
 
 ## Rules
 - Never tune on the test split. Prompt, threshold and retrieval choices are made on dev.

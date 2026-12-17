@@ -1,8 +1,9 @@
 """Build the deployable artifacts for deploy/aws (Terraform reads them from build/).
 
-* build/router.tar.gz - SageMaker model archive: model.json (router weights) + code/inference.py
+* build/router.tar.gz - SageMaker model archive: e5/ (multilingual-e5-base weights + tokenizer),
+                        router.json (router head) and code/inference.py
 * build/lambda.zip    - Lambda bundle: the aftercare package, its Linux wheels, the corpus and
-                        the Titan passage vectors (so a cold start embeds nothing but the query)
+                        the e5 passage vectors (so a cold start embeds nothing but the query)
 """
 
 from __future__ import annotations
@@ -17,17 +18,30 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 # what the Lambda imports at runtime (lxml / scikit-learn / torch are build-time only)
-LAMBDA_DEPS = ["numpy>=1.26,<3", "snowballstemmer>=2.2", "anthropic[bedrock]>=1.17,<2"]
+# (boto3/botocore come with the Lambda Python runtime)
+LAMBDA_DEPS = ["numpy>=1.26,<3", "snowballstemmer>=2.2", "httpx>=0.27"]
+E5_MODEL = "intfloat/multilingual-e5-base"
+E5_FILES = ["config.json", "model.safetensors", "tokenizer.json", "tokenizer_config.json",
+            "special_tokens_map.json", "sentencepiece.bpe.model"]
 
 
-def package_router(router_json: Path, out: Path) -> Path:
+def package_router(router_json: Path, out: Path, e5_dir: Path | None = None) -> Path:
     d = json.loads(router_json.read_text(encoding="utf-8"))
-    if not d.get("embedder", "").startswith("titan"):
-        raise ValueError(f"the deployed router must be trained on Titan embeddings, "
-                         f"not {d.get('embedder')!r} (aftercare train-router --embedder titan)")
+    if d.get("embedder") != "multilingual-e5-base":
+        raise ValueError(f"the endpoint serves multilingual-e5-base; {router_json} was trained "
+                         f"on {d.get('embedder')!r}")
+    if e5_dir is None:
+        from huggingface_hub import snapshot_download
+
+        e5_dir = Path(snapshot_download(E5_MODEL, allow_patterns=E5_FILES))
+    missing = [f for f in E5_FILES if not (e5_dir / f).exists()]
+    if missing:
+        raise FileNotFoundError(f"{e5_dir} lacks {missing}")
     out.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(out, "w:gz") as tar:
-        tar.add(router_json, arcname="model.json")
+        for f in E5_FILES:
+            tar.add(e5_dir / f, arcname=f"e5/{f}")
+        tar.add(router_json, arcname="router.json")
         tar.add(REPO / "deploy" / "sagemaker" / "inference.py", arcname="code/inference.py")
     return out
 
@@ -38,7 +52,7 @@ def package_lambda(corpus: Path, emb_dir: Path, embedder_name: str, out: Path,
     langs = {p.name.split("_")[1] for p in vectors}
     if len(langs) < 5:
         raise ValueError(f"need {embedder_name} passage vectors for all 5 languages in {emb_dir}, "
-                         f"found {sorted(langs)}; run eval-retrieval --embedder titan first")
+                         f"found {sorted(langs)}; run eval-retrieval --embedder e5 first")
     stage = out.parent / "lambda"
     shutil.rmtree(stage, ignore_errors=True)
     pkg = stage / "aftercare"

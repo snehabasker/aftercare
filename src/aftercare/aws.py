@@ -1,8 +1,9 @@
-"""AWS pieces: Bedrock Titan embeddings and the SageMaker-hosted intent router.
+"""AWS pieces: the SageMaker endpoint (e5 embeddings + intent router), Titan embeddings, signing.
 
 The deployed assistant (lambda_handler.py) is:
-  question --Titan v2 (Bedrock)--> vector --SageMaker serverless endpoint--> intent
-           --hybrid retrieval over the bundled corpus--> excerpts --Claude (Bedrock)--> answer
+  question --SageMaker serverless endpoint (multilingual-e5-base + router)--> vector + intent
+           --hybrid retrieval over the bundled corpus--> excerpts
+           --open-weight LLM on Bedrock (Mantle endpoint)--> answer
 Everything reads AWS_REGION and the standard AWS credential chain; nothing here holds secrets.
 """
 
@@ -50,31 +51,40 @@ class TitanEmbedder:
         return np.asarray(out, dtype=np.float32)
 
 
-class SageMakerRouter:
-    """Calls the serverless endpoint that serves the router's logistic-regression head.
+class SageMakerE5:
+    """The SageMaker endpoint serving multilingual-e5-base + the router head (one call gives both).
 
-    The endpoint receives embeddings (computed here with the same embedder the router was
-    trained on) and returns {"intents": [...], "probabilities": [...]}.
+    Its ``name`` equals the local E5Embedder's, so the passage vectors computed offline with
+    sentence-transformers are reused as-is (the endpoint pools and normalises identically).
     """
 
-    def __init__(self, endpoint: str, embedder, client=None):
+    name = "multilingual-e5-base"
+
+    def __init__(self, endpoint: str, client=None):
         self.endpoint = endpoint
-        self.embedder = embedder
         if client is None:
             import boto3
 
             client = boto3.client("sagemaker-runtime", region_name=_region())
         self._client = client
 
-    def predict(self, texts: Sequence[str]) -> list[tuple[str, float]]:
-        vecs = self.embedder.embed(list(texts), "query")
+    def _call(self, texts: Sequence[str], kind: str) -> dict:
         r = self._client.invoke_endpoint(
             EndpointName=self.endpoint, ContentType="application/json",
-            Accept="application/json",
-            Body=json.dumps({"embeddings": np.asarray(vecs).tolist()}),
-        )
-        body = json.loads(r["Body"].read())
+            Accept="application/json", Body=json.dumps({"texts": list(texts), "kind": kind}))
+        return json.loads(r["Body"].read())
+
+    def embed(self, texts: Sequence[str], kind: str) -> np.ndarray:
+        return np.asarray(self._call(texts, kind)["embeddings"], dtype=np.float32)
+
+    def predict(self, texts: Sequence[str]) -> list[tuple[str, float]]:
+        body = self._call(texts, "query")
         return list(zip(body["intents"], body["probabilities"], strict=True))
+
+    def predict_with_vectors(self, texts: Sequence[str]):
+        body = self._call(texts, "query")
+        preds = list(zip(body["intents"], body["probabilities"], strict=True))
+        return preds, np.asarray(body["embeddings"], dtype=np.float32)
 
 
 def call_function_url(url: str, payload: dict, region: str | None = None,

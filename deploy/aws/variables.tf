@@ -1,5 +1,5 @@
 variable "region" {
-  description = "AWS region for every resource; Bedrock (Claude + Titan) is called in the same region."
+  description = "AWS region for every resource; Bedrock is called in the same region."
   type        = string
   default     = "eu-north-1" # Stockholm
 }
@@ -16,7 +16,7 @@ variable "router_archive" {
 }
 
 variable "lambda_zip" {
-  description = "Deployment zip from `aftercare package-lambda` (code + corpus + Titan vectors)."
+  description = "Deployment zip from `aftercare package-lambda` (code + corpus + e5 passage vectors)."
   type        = string
   default     = "../../build/lambda.zip"
 }
@@ -24,11 +24,11 @@ variable "lambda_zip" {
 variable "llm" {
   description = "Generator for the deployed assistant (AFTERCARE_LLM)."
   type        = string
-  default     = "bedrock:claude-opus-5-5"
+  default     = "mantle:qwen.qwen3-235b-a22b-2507"
 }
 
 variable "effort" {
-  description = "Claude effort for the generator (low | medium | high)."
+  description = "Effort for a Claude generator (low | medium | high); ignored by mantle: models."
   type        = string
   default     = "low"
 }
@@ -39,16 +39,16 @@ variable "ab_arms" {
   default     = "hybrid,dense"
 }
 
-variable "sklearn_image_tag" {
-  description = "AWS-managed scikit-learn inference image; its Python (3.9 for 1.2-1) bounds deploy/sagemaker/inference.py."
+variable "hf_image_tag" {
+  description = "AWS-managed Hugging Face PyTorch inference image (CPU) that runs deploy/sagemaker/inference.py."
   type        = string
-  default     = "1.2-1-cpu-py3"
+  default     = "2.1.0-transformers4.37.0-cpu-py310-ubuntu22.04"
 }
 
 variable "serverless_memory_mb" {
-  description = "Serverless endpoint memory (1024-6144, steps of 1024)."
+  description = "Serverless endpoint memory (1024-6144, steps of 1024); e5-base needs ~3 GB."
   type        = number
-  default     = 1024
+  default     = 4096
   validation {
     condition     = contains([1024, 2048, 3072, 4096, 5120, 6144], var.serverless_memory_mb)
     error_message = "serverless_memory_mb must be one of 1024, 2048, ..., 6144."

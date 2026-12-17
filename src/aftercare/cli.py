@@ -276,8 +276,8 @@ def main(argv: list[str] | None = None) -> None:
 
     s = sub.add_parser("package", help="build deploy artifacts into build/")
     s.add_argument("what", choices=["router", "lambda"])
-    s.add_argument("--router-json", default="models/router-titan-v2-1024.json")
-    s.add_argument("--embedder-name", default="titan-v2-1024")
+    s.add_argument("--router-json", default="models/router-multilingual-e5-base.json")
+    s.add_argument("--embedder-name", default="multilingual-e5-base")
 
     s = sub.add_parser("invariance",
                        help="judge the same labelled answers translated into 4 languages")

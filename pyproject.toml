@@ -23,7 +23,8 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not slow'"
+markers = ["slow: downloads model weights (run with -m slow)"]
 
 [tool.ruff]
 line-length = 100
