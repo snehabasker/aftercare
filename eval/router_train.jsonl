@@ -1,0 +1,70 @@
+{"intent": "defect_guarantee", "lang": "en", "text": "My new kettle leaks water from the bottom, what can I do?"}
+{"intent": "defect_guarantee", "lang": "en", "text": "The zip on the suitcase I bought last month broke already."}
+{"intent": "defect_guarantee", "lang": "en", "text": "My printer stopped printing after six months, is it still under guarantee?"}
+{"intent": "defect_guarantee", "lang": "en", "text": "The seller refuses to replace my faulty microwave."}
+{"intent": "defect_guarantee", "lang": "en", "text": "Can I get a refund because the tablet I bought has a dead pixel line?"}
+{"intent": "defect_guarantee", "lang": "en", "text": "The paint on my new bike is peeling off after a few weeks."}
+{"intent": "defect_guarantee", "lang": "en", "text": "My mattress has a broken spring, the shop says it's my fault."}
+{"intent": "defect_guarantee", "lang": "en", "text": "Who pays for the repair if my fridge is defective after one year?"}
+{"intent": "defect_guarantee", "lang": "en", "text": "The camera I bought doesn't match the description on the product page."}
+{"intent": "defect_guarantee", "lang": "en", "text": "My TV broke 20 months after purchase, is the seller still responsible?"}
+{"intent": "return_withdrawal", "lang": "en", "text": "I want to send back the dress I ordered, it doesn't fit."}
+{"intent": "return_withdrawal", "lang": "en", "text": "How do I cancel an online order that was already delivered?"}
+{"intent": "return_withdrawal", "lang": "en", "text": "Can I return a book I bought on the website if I changed my mind?"}
+{"intent": "return_withdrawal", "lang": "en", "text": "I received the sofa yesterday and I don't like the colour, can I return it?"}
+{"intent": "return_withdrawal", "lang": "en", "text": "Is there a deadline to return items bought online?"}
+{"intent": "return_withdrawal", "lang": "en", "text": "Do I get my money back if I return the vacuum cleaner unopened?"}
+{"intent": "return_withdrawal", "lang": "en", "text": "The shop says opened products cannot be returned, is that true?"}
+{"intent": "return_withdrawal", "lang": "en", "text": "I want to withdraw from my purchase, what should I write to the shop?"}
+{"intent": "return_withdrawal", "lang": "en", "text": "When will I receive my refund after returning the parcel?"}
+{"intent": "return_withdrawal", "lang": "en", "text": "Can they deduct money from my refund for the return label?"}
+{"intent": "commercial_guarantee", "lang": "en", "text": "What does the 5-year manufacturer warranty on my boiler actually cover?"}
+{"intent": "commercial_guarantee", "lang": "en", "text": "Is the extended warranty I bought at checkout worth anything?"}
+{"intent": "commercial_guarantee", "lang": "en", "text": "The brand's warranty card says I need the original box, is that allowed?"}
+{"intent": "commercial_guarantee", "lang": "en", "text": "Who do I contact for a claim under the manufacturer's guarantee?"}
+{"intent": "commercial_guarantee", "lang": "en", "text": "The product page advertised a lifetime warranty, but they deny it now."}
+{"intent": "commercial_guarantee", "lang": "en", "text": "Can I use the brand warranty instead of going back to the shop?"}
+{"intent": "commercial_guarantee", "lang": "en", "text": "I was charged for an insurance add-on I never selected."}
+{"intent": "commercial_guarantee", "lang": "en", "text": "Does my protection plan cover accidental damage?"}
+{"intent": "commercial_guarantee", "lang": "en", "text": "The manufacturer guarantee expired but the shop guarantee hasn't, which one applies?"}
+{"intent": "commercial_guarantee", "lang": "en", "text": "Do I need to register my product to keep the extra warranty?"}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "My dishwasher is six years old and broken, can the brand fix it?"}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "Where can I find spare parts for my old vacuum cleaner?"}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "The manufacturer says my phone is too old to repair."}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "How much can a manufacturer charge to repair an out-of-warranty appliance?"}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "Can I repair my laptop myself without losing anything?"}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "The repair shop wants money just to look at my TV."}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "Is there a right to repair for washing machines in Europe?"}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "The brand won't sell parts to independent repair shops."}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "My guarantee ran out, who can repair my dryer?"}
+{"intent": "repair_after_guarantee", "lang": "en", "text": "Can I get a loan device while my appliance is in repair?"}
+{"intent": "delivery_payment", "lang": "en", "text": "My package has been stuck in transit for three weeks."}
+{"intent": "delivery_payment", "lang": "en", "text": "The parcel arrived broken, the box was crushed."}
+{"intent": "delivery_payment", "lang": "en", "text": "They delivered the wrong item to my address."}
+{"intent": "delivery_payment", "lang": "en", "text": "Why was I charged an extra fee for paying with PayPal?"}
+{"intent": "delivery_payment", "lang": "en", "text": "The order was marked delivered but I never got it."}
+{"intent": "delivery_payment", "lang": "en", "text": "The shop keeps postponing my delivery date."}
+{"intent": "delivery_payment", "lang": "en", "text": "I got an item in the mail that I didn't order, with an invoice."}
+{"intent": "delivery_payment", "lang": "en", "text": "Can I cancel my order if delivery takes more than a month?"}
+{"intent": "delivery_payment", "lang": "en", "text": "The courier left my parcel outside and it was stolen."}
+{"intent": "delivery_payment", "lang": "en", "text": "I was billed twice for the same order."}
+{"intent": "troubleshooting", "lang": "en", "text": "How do I connect my new printer to wifi?"}
+{"intent": "troubleshooting", "lang": "en", "text": "My headphones only play sound in one ear, how do I fix that?"}
+{"intent": "troubleshooting", "lang": "en", "text": "How do I change the language on my e-reader?"}
+{"intent": "troubleshooting", "lang": "en", "text": "What's the best way to clean the filter of my air purifier?"}
+{"intent": "troubleshooting", "lang": "en", "text": "My smartwatch doesn't count steps correctly, any settings to check?"}
+{"intent": "troubleshooting", "lang": "en", "text": "How do I set up parental controls on the tablet?"}
+{"intent": "troubleshooting", "lang": "en", "text": "The oven clock keeps blinking, how do I set it?"}
+{"intent": "troubleshooting", "lang": "en", "text": "How can I make my phone charge faster?"}
+{"intent": "troubleshooting", "lang": "en", "text": "The fridge is making a humming noise, is that normal?"}
+{"intent": "troubleshooting", "lang": "en", "text": "How do I transfer my photos from the old phone to the new one?"}
+{"intent": "out_of_scope", "lang": "en", "text": "What are your opening hours on Sunday?"}
+{"intent": "out_of_scope", "lang": "en", "text": "Do you have this jacket in blue?"}
+{"intent": "out_of_scope", "lang": "en", "text": "Can I change the email address on my account?"}
+{"intent": "out_of_scope", "lang": "en", "text": "Tell me a joke."}
+{"intent": "out_of_scope", "lang": "en", "text": "Which phone has the best camera this year?"}
+{"intent": "out_of_scope", "lang": "en", "text": "Do you deliver to Switzerland?"}
+{"intent": "out_of_scope", "lang": "en", "text": "How do I use a discount code?"}
+{"intent": "out_of_scope", "lang": "en", "text": "Are you a real person?"}
+{"intent": "out_of_scope", "lang": "en", "text": "What's the weather in Paris tomorrow?"}
+{"intent": "out_of_scope", "lang": "en", "text": "How do I unsubscribe from your newsletter?"}

@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aftercare"
+version = "0.1.0"
+description = "Multilingual post-purchase assistant on EU consumer law: intent routing, cross-lingual RAG, and an LLM-as-judge calibrated against human labels"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["lxml>=5", "httpx>=0.27", "snowballstemmer>=2.2", "numpy>=1.26", "scikit-learn>=1.4"]
+
+[project.optional-dependencies]
+dense = ["sentence-transformers>=3"]
+aws = ["boto3>=1.35", "anthropic[bedrock]>=1.17,<2"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+aftercare = "aftercare.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# runs on the SageMaker sklearn image's Python 3.9: no zip(strict=), keep %-formatting
+"deploy/sagemaker/inference.py" = ["B905", "UP031"]
+# data and test fixtures hold long natural-language strings
+"eval/*.py" = ["E501"]
+"tests/*.py" = ["E501"]

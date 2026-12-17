@@ -1,0 +1,74 @@
+variable "region" {
+  description = "AWS region for every resource; Bedrock (Claude + Titan) is called in the same region."
+  type        = string
+  default     = "eu-west-3" # Paris
+}
+
+variable "aws_profile" {
+  description = "AWS CLI profile this module acts with (aws configure / aws login)."
+  type        = string
+}
+
+variable "router_archive" {
+  description = "model.tar.gz from `aftercare package-router` (router weights + inference.py)."
+  type        = string
+  default     = "../../build/router.tar.gz"
+}
+
+variable "lambda_zip" {
+  description = "Deployment zip from `aftercare package-lambda` (code + corpus + Titan vectors)."
+  type        = string
+  default     = "../../build/lambda.zip"
+}
+
+variable "llm" {
+  description = "Generator for the deployed assistant (AFTERCARE_LLM)."
+  type        = string
+  default     = "bedrock:claude-opus-5-5"
+}
+
+variable "effort" {
+  description = "Claude effort for the generator (low | medium | high)."
+  type        = string
+  default     = "low"
+}
+
+variable "ab_arms" {
+  description = "Retrieval method per A/B arm, comma-separated (one value = no experiment)."
+  type        = string
+  default     = "hybrid,dense"
+}
+
+variable "sklearn_image_tag" {
+  description = "AWS-managed scikit-learn inference image; its Python (3.9 for 1.2-1) bounds deploy/sagemaker/inference.py."
+  type        = string
+  default     = "1.2-1-cpu-py3"
+}
+
+variable "serverless_memory_mb" {
+  description = "Serverless endpoint memory (1024-6144, steps of 1024)."
+  type        = number
+  default     = 1024
+  validation {
+    condition     = contains([1024, 2048, 3072, 4096, 5120, 6144], var.serverless_memory_mb)
+    error_message = "serverless_memory_mb must be one of 1024, 2048, ..., 6144."
+  }
+}
+
+variable "invoker_user_name" {
+  description = "Existing IAM user allowed to call the function URL (empty: grant it yourself)."
+  type        = string
+  default     = ""
+}
+
+variable "budget_limit_usd" {
+  description = "Monthly cost budget for this account; alerts at 50% / 80% / 100% (0 = no budget)."
+  type        = number
+  default     = 20
+}
+
+variable "budget_email" {
+  description = "Where budget alerts go (empty = no budget is created). Pass on the command line; never commit it."
+  type        = string
+  default     = ""
+}

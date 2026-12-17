@@ -1,0 +1,254 @@
+from __future__ import annotations
+
+import ast
+import importlib.util
+import io
+import json
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import numpy as np
+import pytest
+
+from aftercare import lambda_handler
+from aftercare.aws import SageMakerRouter, TitanEmbedder
+from aftercare.labels import label_interactive
+from aftercare.llm import ClaudeLLM, FakeLLM, OllamaLLM
+from aftercare.retrieval import HashEmbedder
+from aftercare.router import EmbeddingRouter, LLMRouter
+
+REPO = Path(__file__).resolve().parents[1]
+TRAIN = (["my kettle is broken and leaks", "the screen is defective"] * 3
+         + ["I want to return my order", "send back the parcel for a refund"] * 3)
+LABELS = ["defect_guarantee"] * 6 + ["return_withdrawal"] * 6
+
+
+def _inference_module():
+    spec = importlib.util.spec_from_file_location("inference", REPO / "deploy/sagemaker/inference.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_embedding_router_fit_save_load(tmp_path):
+    r = EmbeddingRouter(HashEmbedder()).fit(TRAIN, LABELS)
+    assert r.predict(["my kettle is broken"])[0][0] == "defect_guarantee"
+    r.save(tmp_path / "r.json")
+    r2 = EmbeddingRouter.load(tmp_path / "r.json", HashEmbedder())
+    assert r2.predict(["return my order"])[0][0] == "return_withdrawal"
+
+    class Other(HashEmbedder):
+        name = "other"
+
+    with pytest.raises(ValueError, match="trained on hash"):
+        EmbeddingRouter.load(tmp_path / "r.json", Other())
+
+
+def test_sagemaker_inference_matches_numpy_router(tmp_path):
+    r = EmbeddingRouter(HashEmbedder()).fit(TRAIN, LABELS)
+    r.save(tmp_path / "model.json")
+    inf = _inference_module()
+    model = inf.model_fn(str(tmp_path))
+    vecs = HashEmbedder().embed(["kettle leaks", "return parcel"], "query")
+    out = inf.predict_fn(inf.input_fn(json.dumps({"embeddings": vecs.tolist()})), model)
+    expected = r.predict_proba_vectors(vecs)
+    assert out["intents"] == [r.classes[i] for i in expected.argmax(axis=1)]
+    assert out["probabilities"] == pytest.approx(expected.max(axis=1).tolist())
+    with pytest.raises(ValueError, match="dimensions"):
+        inf.predict_fn([[0.1, 0.2]], model)
+    with pytest.raises(ValueError, match="expected"):
+        inf.input_fn(json.dumps({"instances": []}))
+    with pytest.raises(ValueError, match="content type"):
+        inf.input_fn("{}", "text/csv")
+
+
+def test_inference_script_is_python39_stdlib_only():
+    src = (REPO / "deploy/sagemaker/inference.py").read_text(encoding="utf-8")
+    tree = ast.parse(src, feature_version=(3, 9))
+    imported = {n.names[0].name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import)}
+    imported |= {n.module.split(".")[0] for n in ast.walk(tree)
+                 if isinstance(n, ast.ImportFrom) and n.module}
+    assert imported <= {"__future__", "json", "math", "os"}
+
+
+def test_llm_router_defaults_unparseable_to_handover():
+    r = LLMRouter(FakeLLM(lambda s, u: "nope"))
+    assert r.predict(["hi"]) == [("out_of_scope", 0.0)]
+    r = LLMRouter(FakeLLM(lambda s, u: {"intent": "made_up"}))
+    assert r.predict(["hi"])[0][0] == "out_of_scope"
+
+
+def test_ollama_sends_schema_and_parses():
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(req.content))
+        return httpx.Response(200, json={"message": {"content": '{"intent": "x"}'},
+                                         "prompt_eval_count": 10, "eval_count": 3})
+
+    llm = OllamaLLM("m", host="http://ollama", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    res = llm.complete_json("sys", "user", {"type": "object"})
+    assert res.data == {"intent": "x"} and res.input_tokens == 10
+    assert seen["format"] == {"type": "object"} and seen["options"]["temperature"] == 0
+    assert seen["options"]["num_ctx"] == 16384
+
+
+def test_ollama_full_context_is_an_error_not_a_silent_truncation():
+    def handler(req):
+        return httpx.Response(200, json={"message": {"content": "{}"}, "prompt_eval_count": 4000})
+
+    llm = OllamaLLM("m", num_ctx=4096, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    res = llm.complete_json("s", "u", {}, max_tokens=512)
+    assert res.data is None and "context full" in res.error
+
+
+def test_ollama_transport_error_is_reported():
+    def handler(req):
+        return httpx.Response(500, text="boom")
+
+    llm = OllamaLLM("m", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    res = llm.complete_json("s", "u", {})
+    assert res.data is None and res.error.startswith("ollama")
+
+
+class FakeMessages:
+    def __init__(self, resp):
+        self.resp = resp
+        self.params = None
+
+    def create(self, **params):
+        self.params = params
+        return self.resp
+
+
+def _claude(resp, provider="bedrock"):
+    msgs = FakeMessages(resp)
+    client = SimpleNamespace(beta=SimpleNamespace(messages=msgs))
+    return ClaudeLLM("claude-opus-5-5", provider=provider, client=client), msgs
+
+
+def _resp(text, stop="end_turn"):
+    return SimpleNamespace(content=[SimpleNamespace(type="thinking", thinking=""),
+                                    SimpleNamespace(type="text", text=text)],
+                           stop_reason=stop, usage=SimpleNamespace(input_tokens=5, output_tokens=7))
+
+
+def test_claude_bedrock_request_shape():
+    llm, msgs = _claude(_resp('{"verdict": "correct", "reason": "r"}'))
+    res = llm.complete_json("sys", "u", {"type": "object"})
+    assert res.data == {"verdict": "correct", "reason": "r"}
+    assert msgs.params["model"] == "anthropic.claude-opus-5-5"
+    assert msgs.params["output_config"]["format"]["type"] == "json_schema"
+    assert msgs.params["output_config"]["effort"] == "low"
+    assert "fallbacks" not in msgs.params and "thinking" not in msgs.params
+    assert res.model == "bedrock/claude-opus-5-5"  # recorded name stays bare
+
+
+def test_claude_api_uses_server_side_fallback():
+    llm, msgs = _claude(_resp("{}"), provider="anthropic")
+    llm.complete_json("s", "u", {})
+    assert msgs.params["model"] == "claude-opus-5-5"
+    assert msgs.params["fallbacks"] == "default"
+
+
+@pytest.mark.parametrize("stop", ["refusal", "max_tokens"])
+def test_claude_refusal_and_truncation_are_errors(stop):
+    llm, _ = _claude(_resp('{"a": 1}', stop))
+    res = llm.complete_json("s", "u", {})
+    assert res.data is None and res.error == stop
+
+
+class FakeBody:
+    def __init__(self, obj):
+        self.obj = obj
+
+    def read(self):
+        return json.dumps(self.obj).encode()
+
+
+def test_titan_and_sagemaker_clients():
+    class Bedrock:
+        def invoke_model(self, **kw):
+            body = json.loads(kw["body"])
+            assert kw["modelId"] == "amazon.titan-embed-text-v2:0" and body["normalize"]
+            return {"body": FakeBody({"embedding": [0.6, 0.8]})}
+
+    emb = TitanEmbedder(client=Bedrock(), dimensions=2)
+    assert emb.embed(["a", "b"], "query").shape == (2, 2)
+
+    class Runtime:
+        def invoke_endpoint(self, **kw):
+            assert kw["EndpointName"] == "ep" and len(json.loads(kw["Body"])["embeddings"]) == 1
+            return {"Body": FakeBody({"intents": ["troubleshooting"], "probabilities": [0.7]})}
+
+    assert SageMakerRouter("ep", emb, client=Runtime()).predict(["x"]) == [("troubleshooting", 0.7)]
+
+
+def test_lambda_handler(monkeypatch, retriever, capsys):
+    class Router:
+        def predict(self, texts):
+            return [("defect_guarantee", 0.91)]
+
+    llm = FakeLLM(lambda s, u: {"handover": False, "answer": "Two years.", "citations": ["SGD:10(1)"]})
+    monkeypatch.setattr(lambda_handler, "_STATE", {"retriever": retriever, "router": Router(), "llm": llm})
+    monkeypatch.setenv("AFTERCARE_AB", "hybrid,dense")
+    q = "My secret blender question about the seller"
+    r = lambda_handler.handler({"body": json.dumps({"question": q, "session_id": "s1"})}, None)
+    body = json.loads(r["body"])
+    assert r["statusCode"] == 200 and body["citations"] == ["SGD:10(1)"]
+    assert body["variant"] == lambda_handler.assign_variant("s1", ["hybrid", "dense"])
+    log = capsys.readouterr().out
+    assert '"event": "answer"' in log and "secret" not in log  # no question text in logs
+    assert lambda_handler.handler({"body": "not json"}, None)["statusCode"] == 400
+    assert lambda_handler.handler({"body": json.dumps({"question": ""})}, None)["statusCode"] == 400
+    assert lambda_handler.handler({"body": json.dumps({"question": "x", "lang": "pl"})},
+                                  None)["statusCode"] == 400
+
+
+def test_ab_assignment_is_sticky_and_balanced():
+    arms = ["hybrid", "dense"]
+    assert {lambda_handler.assign_variant("abc", arms) for _ in range(5)} == {
+        lambda_handler.assign_variant("abc", arms)}
+    share = sum(lambda_handler.assign_variant(f"s{i}", arms) == "hybrid" for i in range(2000)) / 2000
+    assert 0.45 < share < 0.55
+
+
+def test_terraform_security_invariants():
+    tf = (REPO / "deploy/aws/main.tf").read_text(encoding="utf-8")
+    assert re.search(r'authorization_type\s*=\s*"AWS_IAM"', tf)
+    assert 'authorization_type = "NONE"' not in tf
+    assert "block_public_policy     = true" in tf
+    handler = re.search(r'handler\s*=\s*"([\w.]+)"', tf).group(1)
+    module, func = handler.rsplit(".", 1)
+    assert module == "aftercare.lambda_handler" and func == "handler"
+    assert hasattr(lambda_handler, func)
+
+
+def test_labelling_session(tmp_path, q_answerable):
+    run = tmp_path / "run1"
+    run.mkdir()
+    rows = [
+        {"qid": "q1", "lang": "en", "intent_pred": None, "handover": False,
+         "answer": "The seller is liable for two years.", "citations": []},
+        {"qid": "q1", "lang": "fr", "intent_pred": None, "handover": False,
+         "answer": "Le vendeur est responsable pendant deux ans.", "citations": []},
+        {"qid": "q1", "lang": "de", "intent_pred": None, "handover": True, "answer": "x",
+         "citations": []},  # handed over: not in the judge's population
+    ]
+    (run / "answers.jsonl").write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    out = tmp_path / "labels.jsonl"
+    keys = iter(["x", "c", "q"])
+    printed = io.StringIO()
+    n = label_interactive(run, [q_answerable], out, langs=["en", "fr", "de"], limit=10,
+                          input_fn=lambda _: next(keys), print_fn=lambda *a: print(*a, file=printed))
+    assert n == 1
+    assert "2 answers to label" in printed.getvalue()
+    keys = iter(["i"])
+    assert label_interactive(run, [q_answerable], out, langs=["en", "fr", "de"], limit=10,
+                             input_fn=lambda _: next(keys), print_fn=lambda *a: None) == 1
+    labels = [json.loads(x) for x in out.read_text("utf-8").splitlines()]
+    assert {(r["lang"], r["label"]) for r in labels} == {("en", "correct"), ("fr", "incorrect")} or \
+        {(r["lang"], r["label"]) for r in labels} == {("fr", "correct"), ("en", "incorrect")}
+    assert np.isfinite(len(labels))
