@@ -13,7 +13,7 @@ and whether to answer at all (a how-to question goes to a human). This repo buil
 | **RAG assistant** | answers consumer-rights questions from the official EU texts (Sale of Goods 2019/771, Consumer Rights 2011/83, Right to Repair 2024/1799), with citations | 71 questions x 5 languages, gold provisions + gold facts; rules then an LLM judge |
 | **Intent router** | answer vs hand over (7 intents), trained on English only | accuracy per language |
 | **Resolution agent** | turns a message into a proposed outcome: return, guarantee repair, protection claim, paid repair, trade-in, or a human | 27 scenarios x 5 languages incl. traps and prompt injection; scored without a judge |
-| **AWS deployment** | SageMaker serverless (embeddings + intent in one call), Lambda behind IAM, generation on Bedrock, sticky A/B between retrieval methods | Terraform; see [docs/aws.md](docs/aws.md) |
+| **AWS deployment** | SageMaker serverless (embeddings + intent in one call), Lambda behind IAM, generation on Bedrock, sticky A/B between retrieval methods | deployed with Terraform and tested live in FR/DE/IT ([transcripts](docs/live-deploy.md)): 1.5 s warm, 0.16 s for a handover |
 
 ## Results
 
