@@ -190,4 +190,5 @@ def test_every_prompt_change_bumps_its_version():
 def test_prompt_lock_detects_an_unbumped_change():
     lock = json.loads(prompts.LOCK.read_text(encoding="utf-8"))
     lock["agent"]["sha"] = "0" * 16
-    assert prompts.stale(lock) == ["agent: content changed but version is still agent-v1"]
+    version = lock["agent"]["version"]
+    assert prompts.stale(lock) == [f"agent: content changed but version is still {version}"]
