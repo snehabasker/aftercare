@@ -58,8 +58,21 @@ all troubleshooting / out-of-scope questions on test. Two findings:
   18 answerable English questions to a human (3 in French); its English score is low for that reason, not
   because its answers are wrong. Caution vs coverage is a product decision, not a model metric.
 
-The judge is **advisory until calibrated**: `aftercare label` collects blind human labels and
-`aftercare calibrate` reports Cohen's kappa per language. *(Human labels: in progress.)*
+**How far to trust the judge.** A second judge from another family (GLM-4.7) graded the same
+answers of two generators (532 answers both judges graded):
+
+| | en | fr | de | es | it | all |
+|---|---|---|---|---|---|---|
+| same verdict (correct / partial / incorrect) | 0.60 | 0.54 | 0.51 | 0.70 | 0.55 | 0.58 |
+| Cohen's kappa, correct vs not | 0.49 | 0.42 | 0.33 | 0.67 | 0.54 | 0.49 |
+
+Moderate agreement, and it depends on the language (German lowest, Spanish highest): read the
+answer-accuracy table as a ranking of generators, not as absolute numbers, and never compare a
+language's score across judges. Neither judge is systematically more lenient (GLM more lenient
+on 106 answers, stricter on 118). Human labels are the reference that decides which judge to
+trust per language: `aftercare label` collects them blind and `aftercare calibrate` reports
+kappa per language. *(Human labels: not yet collected; until then no result here is called
+human-calibrated.)* Data: `results/judge_agreement_deepseek_vs_glm.json`.
 
 ### Resolution agent (Qwen3-235B on Bedrock)
 

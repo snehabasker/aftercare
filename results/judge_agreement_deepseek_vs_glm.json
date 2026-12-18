@@ -1,0 +1,50 @@
+{
+ "en": {
+  "n": 97,
+  "exact": 0.598,
+  "kappa3": 0.421,
+  "kappa_binary": 0.493,
+  "glm_more_lenient": 17,
+  "glm_stricter": 22
+ },
+ "fr": {
+  "n": 114,
+  "exact": 0.535,
+  "kappa3": 0.28,
+  "kappa_binary": 0.415,
+  "glm_more_lenient": 27,
+  "glm_stricter": 26
+ },
+ "de": {
+  "n": 104,
+  "exact": 0.51,
+  "kappa3": 0.273,
+  "kappa_binary": 0.333,
+  "glm_more_lenient": 18,
+  "glm_stricter": 33
+ },
+ "es": {
+  "n": 110,
+  "exact": 0.7,
+  "kappa3": 0.501,
+  "kappa_binary": 0.671,
+  "glm_more_lenient": 16,
+  "glm_stricter": 17
+ },
+ "it": {
+  "n": 107,
+  "exact": 0.551,
+  "kappa3": 0.34,
+  "kappa_binary": 0.539,
+  "glm_more_lenient": 28,
+  "glm_stricter": 20
+ },
+ "all": {
+  "n": 532,
+  "exact": 0.579,
+  "kappa3": 0.365,
+  "kappa_binary": 0.492,
+  "glm_more_lenient": 106,
+  "glm_stricter": 118
+ }
+}
